@@ -7,7 +7,7 @@ create_audit_event(); the API only reads.
 import json
 import uuid
 from datetime import datetime, timezone
-from typing import Any, List, Optional, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from sqlmodel import Session, select, func
 

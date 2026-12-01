@@ -1,0 +1,11 @@
+# Lint configuration used by CI (.github/workflows/ci.yml).
+target-version = "py312"
+extend-exclude = ["data"]
+
+[lint]
+# Ruff defaults (E4, E7, E9, F): syntax errors, unused/undefined names, bad imports.
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+# NEXUS_SKIP_STARTUP must be set before the app is imported, so late imports are intentional.
+"tests/conftest.py" = ["E402"]
