@@ -142,7 +142,10 @@ class RecommendationIn(BaseModel):
 class AssessmentResultSubmit(BaseModel):
     """Structured assessment output persisted by the orchestration layer."""
 
-    status: str = Field(default="COMPLETED", description="COMPLETED | FAILED")
+    status: str = Field(
+        default="COMPLETED",
+        description="COMPLETED | FAILED | PENDING (PENDING returns the job to the queue, e.g. provider unavailable)",
+    )
     summary: str = Field(default="")
     incident_pattern_hypothesis: str = Field(default="")
     confirmed_impacts: List[Dict[str, Any]] = Field(default=[])
@@ -155,7 +158,15 @@ class AssessmentResultSubmit(BaseModel):
 
     @validator("status")
     def _status(cls, v):
-        return check_enum(v, {"COMPLETED", "FAILED"}, "status", allow_blank=False)
+        return check_enum(v, {"COMPLETED", "FAILED", "PENDING"}, "status", allow_blank=False)
+
+    @root_validator
+    def _completed_needs_summary(cls, values):
+        # COMPLETED is final (a second result gets 409), so an empty "completed" assessment
+        # from a mapper bug must be rejected instead of stored.
+        if values.get("status") == "COMPLETED" and not (values.get("summary") or "").strip():
+            raise ValueError("summary is required when status is COMPLETED")
+        return values
 
     @validator("confirmed_impacts", "potential_impacts", "contradictions")
     def _typed_refs(cls, v):

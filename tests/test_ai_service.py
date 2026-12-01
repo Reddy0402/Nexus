@@ -267,3 +267,82 @@ def test_unexpected_dispatch_exception_is_a_failed_delivery_not_a_500(client, mo
         assert client.post(f"{RES}/mode", json={"mode": "CONNECTED"}).status_code == 200
     finally:
         ai_dispatch.set_transport(None)
+
+
+# --- callback contract: summary required, PENDING = return to queue --------------
+
+def test_empty_or_summaryless_completed_result_is_rejected_and_not_final(client, ai):
+    _report_and_assessment(client)
+    for body in ({}, {"status": "COMPLETED"}, {"status": "COMPLETED", "summary": "   ", "findings": []}):
+        r = client.post(f"{A}/ASM-0001/result", json=body)
+        assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert "summary" in r.json()["error"]["message"]
+    assert client.get(f"{A}/ASM-0001").json()["status"] == "IN_PROGRESS"  # not made final
+    assert client.post(f"{A}/ASM-0001/result", json=_result()).status_code == 200  # a good result still works
+
+
+def test_failed_result_needs_no_summary(client, ai):
+    _report_and_assessment(client)
+    r = client.post(f"{A}/ASM-0001/result", json={"status": "FAILED", "failure_reason": "agents crashed"})
+    assert r.status_code == 200 and r.json()["status"] == "FAILED" and r.json()["failure_reason"] == "agents crashed"
+
+
+def test_pending_callback_returns_job_to_queue_without_using_an_attempt(client, ai, db, monkeypatch):
+    monkeypatch.setenv("AI_MAX_DISPATCH_ATTEMPTS", "1")  # a single accepted attempt would normally be the last
+    a = _report_and_assessment(client)
+    assert a["status"] == "IN_PROGRESS"
+    r = client.post(f"{A}/ASM-0001/result", json={"status": "PENDING", "failure_reason": "LLM provider unavailable"})
+    assert r.status_code == 200 and r.json()["status"] == "PENDING"
+    assert r.json()["failure_reason"] == "LLM provider unavailable" and r.json()["completed_at"] == ""
+    from sqlmodel import select
+
+    from app.models.assessment import Assessment
+
+    row = db.exec(select(Assessment)).one()
+    db.refresh(row)
+    assert row.dispatch_attempts == 0 and row.dispatched_at == ""  # the accepted attempt was handed back
+    assert client.get(f"{RES}/status").json()["pending_assessment_count"] == 1
+    types = [e["event_type"] for e in client.get("/api/v1/audit").json()["items"]]
+    assert "assessment_returned_pending" in types
+    assert len(ai.jobs) == 1  # not re-sent immediately: no retry loop during an outage
+    # provider recovers: re-dispatched, and the attempt was not consumed so it is not failed
+    client.post(f"{RES}/health", json={"ai_provider_status": "UNAVAILABLE"})
+    client.post(f"{RES}/health", json={"ai_provider_status": "AVAILABLE"})
+    assert len(ai.jobs) == 2
+    assert client.get(f"{A}/ASM-0001").json()["status"] == "IN_PROGRESS"
+    assert client.post(f"{A}/ASM-0001/result", json=_result()).status_code == 200
+
+
+def test_pending_callback_on_finished_assessment_is_a_conflict(client, ai):
+    _report_and_assessment(client)
+    client.post(f"{A}/ASM-0001/result", json=_result())
+    r = client.post(f"{A}/ASM-0001/result", json={"status": "PENDING"})
+    assert r.status_code == 409
+    assert client.get(f"{A}/ASM-0001").json()["status"] == "COMPLETED"
+
+
+def test_failed_callback_after_unresolved_refs_closes_the_job(client, ai):
+    _report_and_assessment(client)
+    bad = _result(findings=[{"agent_name": "a", "statement": "s", "evidence_status": "POTENTIAL",
+                             "evidence_refs": [{"ref_type": "GRAPH", "ref_id": "EDGE-9999"}]}])
+    r = client.post(f"{A}/ASM-0001/result", json=bad)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "UNRESOLVED_EVIDENCE_REF"
+    assert client.get(f"{A}/ASM-0001").json()["status"] == "IN_PROGRESS"  # nothing saved
+    closed = client.post(f"{A}/ASM-0001/result", json={"status": "FAILED", "failure_reason": "unresolved refs: EDGE-9999"})
+    assert closed.status_code == 200 and closed.json()["status"] == "FAILED"
+
+
+def test_partial_assessment_is_flagged_in_missing_information(client, ai):
+    _report_and_assessment(client)
+    note = "Pharmacy Continuity agent failed (timeout); pharmacy impact NOT assessed."
+    r = client.post(f"{A}/ASM-0001/result", json=_result(missing_information=[note]))
+    assert r.status_code == 200 and r.json()["status"] == "COMPLETED" and note in r.json()["missing_information"]
+
+
+def test_in_process_orchestrator_returning_pending_is_requeued_not_completed(client):
+    assessment_service.set_orchestrator(lambda ctx: {"status": "PENDING", "failure_reason": "provider down"})
+    try:
+        a = _report_and_assessment(client)
+    finally:
+        assessment_service.set_orchestrator(None)
+    assert a["status"] == "PENDING" and a["findings"] == []
