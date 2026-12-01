@@ -18,7 +18,6 @@ import uuid
 from app.models.platform_state import PlatformState
 from app.models.sync_queue import SyncQueue
 from app.models.incident_report import IncidentReport
-from app.models.incident_report import IncidentReport
 from app.services.audit_event_service import create_audit_event as _create_audit_event
 from app.schemas.resilience import (
     ResilienceStateCreate,
@@ -26,7 +25,6 @@ from app.schemas.resilience import (
     SyncQueueItemCreate,
     SyncRetryRequest,
 )
-from app.core.database import get_session
 
 VALID_MODES = {"CONNECTED", "OFFLINE", "AI_UNAVAILABLE"}
 VALID_SYNC_STATUSES = {"PENDING", "SYNCING", "SYNCED", "FAILED"}

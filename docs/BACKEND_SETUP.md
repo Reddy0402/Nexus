@@ -60,3 +60,15 @@ tests/                 pytest suite
 ## Demo scenario
 
 `python -m app.scripts.seed --scenario` loads the guide section 22 reports (`RPT-0005` to `RPT-0011`). Use `POST /api/v1/resilience/mode` to switch between `CONNECTED`, `OFFLINE` and `AI_UNAVAILABLE`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and `feature/**` and on pull requests to `main`, using Python 3.12:
+
+| Job | What it does |
+|---|---|
+| `lint` | `ruff check app tests scripts` (config in `ruff.toml`) |
+| `test` | `pytest` on an in-memory SQLite database (no AI service needed) |
+| `smoke` | seeds a temporary SQLite database, boots `uvicorn`, and checks `/health`, `/api/v1/dependencies/SYS-EHR`, `/api/v1/reports` and the 404 error path |
+
+Run the same checks locally: `ruff check app tests scripts && pytest`. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for pip and GitHub Actions.

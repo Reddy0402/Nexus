@@ -33,7 +33,7 @@ from app.core import config
 from app.services import ai_dispatch
 from app.services.evidence_service import ensure_refs_resolve
 from app.services.graph_service import graph_service
-from app.services.audit_event_service import _new_id, _now_iso, create_audit_event
+from app.services.audit_event_service import _now_iso, create_audit_event
 from app.services.incident_service import get_incident
 from app.services.resilience_service import get_or_create_platform_state
 

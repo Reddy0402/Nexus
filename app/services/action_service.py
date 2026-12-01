@@ -15,7 +15,7 @@ from app.models.recommendation import Recommendation
 from app.schemas.action import ActionCreate, ActionUpdate
 from app.schemas.assessment import RecommendationDecision
 from app.services.id_service import next_id
-from app.services.audit_event_service import _new_id, _now_iso, create_audit_event
+from app.services.audit_event_service import _now_iso, create_audit_event
 
 
 def get_recommendation(db: Session, recommendation_id: str) -> Recommendation:
