@@ -11,17 +11,17 @@ from app.models.base import BaseModel
 class HumanFeedback(BaseModel, table=True):
     __tablename__ = "human_feedback"
 
-    feedback_id: str = Field(index=True, unique=True, max_length=50)
-    finding_id: str = Field(index=True, max_length=50)
+    feedback_id: str = Field(default="", index=True, unique=True)
+    finding_id: str = Field(default="", index=True)
 
-    original_finding_snapshot: str = Field(max_length=4000)  # JSON string of original finding
-    correction_text: str = Field(max_length=2000)
+    original_finding_snapshot: str = Field(default="")
+    correction_text: str = Field(default="")
 
     # Verified status (§13): CONFIRMED | REPORTED | POTENTIAL | UNVERIFIED | CONTRADICTED | NEEDS_VERIFICATION
-    verified_status: str = Field(default="REPORTED", index=True, max_length=30)
+    verified_status: str = Field(default="REPORTED", index=True)
 
-    reviewer_role: str = Field(max_length=100)  # e.g. Department Manager, Incident Commander
-    reviewer_label: str = Field(max_length=100)  # demo identity only unless real auth exists
+    reviewer_role: str = Field(default="")
+    reviewer_label: str = Field(default="")
 
-    related_department_id: str | None = Field(default=None, index=True, max_length=100)
+    related_department_id: str = Field(default="", index=True)
     supersedes_finding: bool = Field(default=False)

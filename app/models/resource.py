@@ -11,8 +11,8 @@ from app.models.base import BaseModel
 class Resource(BaseModel, table=True):
     __tablename__ = "resources"
 
-    name: str = Field(index=True, max_length=100)
-    display_name: str = Field(max_length=150)
-    resource_type: str = Field(index=True, max_length=50)
-    description: str | None = Field(default=None, max_length=500)
-    available_quantity: int | None = Field(default=None)
+    name: str = Field(default="", index=True)
+    display_name: str = Field(default="")
+    resource_type: str = Field(default="", index=True)
+    description: str = Field(default="")
+    available_quantity: int = Field(default=0)

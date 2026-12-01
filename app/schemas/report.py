@@ -5,28 +5,28 @@ All timestamps are ISO-8601 strings; occurred_at and reported_at are
 stored separately and never assumed to be identical.
 """
 
-from typing import Optional, List
+from typing import List
 from pydantic import BaseModel, Field, validator
 
 
 class IncidentReportBase(BaseModel):
     """Shared fields between create and response schemas."""
 
-    report_id: str = Field(..., max_length=50, description="Stable unique report ID")
-    idempotency_key: str = Field(..., max_length=100, description="Prevents duplicate retry writes")
-    department_id: str = Field(..., max_length=100, description="Reporting department")
-    system_id: Optional[str] = Field(None, max_length=100, description="System reported as affected")
-    occurred_at: str = Field(..., description="When the reporting person says the problem occurred (ISO-8601)")
-    reported_at: str = Field(..., description="When NEXUS received the report (ISO-8601)")
-    description: str = Field(..., max_length=2000, description="What was observed")
-    severity: str = Field("UNKNOWN", max_length=20, description="LOW | MEDIUM | HIGH | CRITICAL | UNKNOWN")
-    source: Optional[str] = Field(None, max_length=100, description="e.g. manual entry / approved upload")
-    verification_status: str = Field("REPORTED", max_length=30, description="Evidence status enum")
-    operational_impact: Optional[str] = Field(None, max_length=500, description="Reported workflow impact")
-    workaround_status: Optional[str] = Field(None, max_length=500, description="Reported workaround / downtime process")
-    additional_information_required: Optional[str] = Field(None, max_length=500, description="Missing details")
-    report_status: str = Field("RECEIVED", max_length=30, description="Report status enum")
-    sync_status: Optional[str] = Field(None, max_length=30, description="Offline queue sync state")
+    report_id: str = Field(default="", description="Stable unique report ID")
+    idempotency_key: str = Field(default="", description="Prevents duplicate retry writes")
+    department_id: str = Field(default="", description="Reporting department")
+    system_id: str = Field(default="", description="System reported as affected")
+    occurred_at: str = Field(default="", description="When the problem occurred (ISO-8601)")
+    reported_at: str = Field(default="", description="When NEXUS received the report (ISO-8601)")
+    description: str = Field(default="", description="What was observed")
+    severity: str = Field(default="UNKNOWN", description="LOW | MEDIUM | HIGH | CRITICAL | UNKNOWN")
+    source: str = Field(default="", description="e.g. manual entry / approved upload")
+    verification_status: str = Field(default="REPORTED", description="Evidence status enum")
+    operational_impact: str = Field(default="", description="Reported workflow impact")
+    workaround_status: str = Field(default="", description="Reported workaround / downtime process")
+    additional_information_required: str = Field(default="", description="Missing details")
+    report_status: str = Field(default="RECEIVED", description="Report status enum")
+    sync_status: str = Field(default="", description="Offline queue sync state")
 
 
 class IncidentReportCreate(IncidentReportBase):
@@ -61,15 +61,15 @@ class IncidentReportUpdate(BaseModel):
     are intentionally excluded — they must not be overwritten.
     """
 
-    operational_impact: Optional[str] = Field(None, max_length=500)
-    workaround_status: Optional[str] = Field(None, max_length=500)
-    additional_information_required: Optional[str] = Field(None, max_length=500)
-    verification_status: Optional[str] = Field(None, max_length=30)
-    report_status: Optional[str] = Field(None, max_length=30)
+    operational_impact: str = Field(default="")
+    workaround_status: str = Field(default="")
+    additional_information_required: str = Field(default="")
+    verification_status: str = Field(default="")
+    report_status: str = Field(default="")
 
     @validator("verification_status")
     def validate_verification_status(cls, v):
-        if v is None:
+        if v == "":
             return v
         allowed = {"CONFIRMED", "REPORTED", "POTENTIAL", "UNVERIFIED", "CONTRADICTED", "NEEDS_VERIFICATION"}
         if v.upper() not in allowed:
@@ -78,7 +78,7 @@ class IncidentReportUpdate(BaseModel):
 
     @validator("report_status")
     def validate_report_status(cls, v):
-        if v is None:
+        if v == "":
             return v
         allowed = {"RECEIVED", "VALIDATED", "NEEDS_CLARIFICATION", "DUPLICATE_CANDIDATE", "LINKED_TO_INCIDENT"}
         if v.upper() not in allowed:

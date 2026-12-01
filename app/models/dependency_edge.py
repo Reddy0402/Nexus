@@ -11,12 +11,12 @@ from app.models.base import BaseModel
 class DependencyEdge(BaseModel, table=True):
     __tablename__ = "dependency_edges"
 
-    source_node_id: str = Field(index=True, max_length=100)
-    source_node_type: str = Field(index=True, max_length=30)  # SYSTEM | DEPARTMENT | WORKFLOW | RESOURCE | REPORTING_CHANNEL
-    target_node_id: str = Field(index=True, max_length=100)
-    target_node_type: str = Field(index=True, max_length=30)
+    source_node_id: str = Field(default="", index=True)
+    source_node_type: str = Field(default="", index=True)  # SYSTEM | DEPARTMENT | WORKFLOW | RESOURCE | REPORTING_CHANNEL
+    target_node_id: str = Field(default="", index=True)
+    target_node_type: str = Field(default="", index=True)
 
     # Relationship type (§10.5): DEPENDS_ON | PROVIDES_INFORMATION_TO | SUPPORTS_WORKFLOW | USED_BY_DEPARTMENT | REQUIRES_CONFIRMATION_FROM | POTENTIALLY_AFFECTS
-    relationship_type: str = Field(index=True, max_length=50)
-    description: str | None = Field(default=None, max_length=500)
-    source_verification: str | None = Field(default=None, max_length=200)
+    relationship_type: str = Field(default="", index=True)
+    description: str = Field(default="")
+    source_verification: str = Field(default="")

@@ -11,11 +11,11 @@ from app.models.base import BaseModel
 class Assessment(BaseModel, table=True):
     __tablename__ = "assessments"
 
-    assessment_id: str = Field(index=True, unique=True, max_length=50)
-    incident_id: str | None = Field(default=None, index=True, max_length=50)
+    assessment_id: str = Field(default="", index=True, unique=True)
+    incident_id: str = Field(default="", index=True)
 
     # Executive summary from Crisis Reasoning Coordinator
-    summary: str | None = Field(default=None, max_length=2000)
+    summary: str = Field(default="")
 
     # Incident pattern hypothesis — cause remains unconfirmed unless verified
-    incident_pattern_hypothesis: str | None = Field(default=None, max_length=1000)
+    incident_pattern_hypothesis: str = Field(default="")

@@ -11,14 +11,14 @@ from app.models.base import BaseModel
 class Department(BaseModel, table=True):
     __tablename__ = "departments"
 
-    name: str = Field(index=True, max_length=100)
-    display_name: str = Field(max_length=150)
-    description: str | None = Field(default=None, max_length=500)
+    name: str = Field(default="", index=True)
+    display_name: str = Field(default="")
+    description: str = Field(default="")
 
     # Department operational status (§13): OPERATIONAL | LIMITED_OPERATION | DISRUPTED | UNKNOWN
-    operational_status: str = Field(default="UNKNOWN", index=True, max_length=30)
+    operational_status: str = Field(default="UNKNOWN", index=True)
 
     # Downtime procedure status (§13): NOT_ACTIVATED | ACTIVE | NOT_REQUIRED | UNKNOWN
-    downtime_procedure_status: str = Field(default="NOT_REQUIRED", index=True, max_length=30)
+    downtime_procedure_status: str = Field(default="NOT_REQUIRED", index=True)
 
-    last_updated_at: str | None = Field(default=None)
+    last_updated_at: str = Field(default="")

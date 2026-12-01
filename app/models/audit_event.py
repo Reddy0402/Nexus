@@ -11,14 +11,14 @@ from app.models.base import BaseModel
 class AuditEvent(BaseModel, table=True):
     __tablename__ = "audit_events"
 
-    audit_event_id: str = Field(index=True, unique=True, max_length=50)
+    audit_event_id: str = Field(default="", index=True, unique=True)
 
-    event_type: str = Field(index=True, max_length=100)
-    entity_type: str = Field(index=True, max_length=100)
-    entity_id: str = Field(index=True, max_length=100)
+    event_type: str = Field(default="", index=True)
+    entity_type: str = Field(default="", index=True)
+    entity_id: str = Field(default="", index=True)
 
-    actor_label: str | None = Field(default=None, max_length=100)
-    actor_role: str | None = Field(default=None, max_length=100)
+    actor_label: str = Field(default="")
+    actor_role: str = Field(default="")
 
-    event_timestamp: str  # ISO-8601 datetime
-    details: str | None = Field(default=None, max_length=4000)  # structured JSON payload
+    event_timestamp: str = Field(default="")  # ISO-8601 datetime
+    details: str = Field(default="")

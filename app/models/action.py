@@ -11,19 +11,19 @@ from app.models.base import BaseModel
 class Action(BaseModel, table=True):
     __tablename__ = "actions"
 
-    action_id: str = Field(index=True, unique=True, max_length=50)
-    recommendation_id: str = Field(index=True, max_length=50)
+    action_id: str = Field(default="", index=True, unique=True)
+    recommendation_id: str = Field(default="", index=True)
 
-    title: str = Field(max_length=200)
+    title: str = Field(default="")
 
-    assigned_department_id: str | None = Field(default=None, index=True, max_length=100)
-    assigned_owner_label: str | None = Field(default=None, max_length=100)
+    assigned_department_id: str = Field(default="", index=True)
+    assigned_owner_label: str = Field(default="")
 
     # Approval status (§13): AWAITING_APPROVAL | APPROVED | REJECTED
-    approval_status: str = Field(default="AWAITING_APPROVAL", index=True, max_length=30)
+    approval_status: str = Field(default="AWAITING_APPROVAL", index=True)
 
     # Progress status (§13): NOT_STARTED | IN_PROGRESS | COMPLETED | BLOCKED
-    progress_status: str = Field(default="NOT_STARTED", index=True, max_length=30)
+    progress_status: str = Field(default="NOT_STARTED", index=True)
 
-    progress_note: str | None = Field(default=None, max_length=500)
-    completed_at: str | None = Field(default=None)
+    progress_note: str = Field(default="")
+    completed_at: str = Field(default="")
