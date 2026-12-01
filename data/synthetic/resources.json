@@ -1,0 +1,36 @@
+{
+  "resources": [
+    {
+      "resource_id": "RES-PAPER-FORMS",
+      "name": "Paper Forms",
+      "display_name": "Paper Downtime Forms",
+      "resource_type": "forms",
+      "description": "Pre-printed downtime admission, transfer, and medication order forms.",
+      "available_quantity": 500
+    },
+    {
+      "resource_id": "RES-PRINTERS",
+      "name": "Printers",
+      "display_name": "Downtime Printers",
+      "resource_type": "printers",
+      "description": "Designated printers for downtime procedure output.",
+      "available_quantity": 8
+    },
+    {
+      "resource_id": "RES-WORKSTATIONS",
+      "name": "Workstations",
+      "display_name": "Offline Workstations",
+      "resource_type": "workstations",
+      "description": "Standalone workstations usable during network outage.",
+      "available_quantity": 12
+    },
+    {
+      "resource_id": "RES-STAFFING-PHARMACY",
+      "name": "Pharmacy Staffing",
+      "display_name": "Pharmacy Staffing",
+      "resource_type": "staffing",
+      "description": "Pharmacist and pharmacy technician shift coverage.",
+      "available_quantity": 6
+    }
+  ]
+}

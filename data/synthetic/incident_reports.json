@@ -1,0 +1,72 @@
+{
+  "incident_reports": [
+    {
+      "report_id": "RPT-0001",
+      "idempotency_key": "idem-rpt-001-20261201",
+      "department_id": "DEPT-ED",
+      "system_id": "SYS-EHR",
+      "occurred_at": "2026-12-01T06:15:00+00:00",
+      "reported_at": "2026-12-01T06:20:00+00:00",
+      "description": "EHR login unavailable across Emergency Department workstations. Clinicians cannot access patient charts.",
+      "severity": "HIGH",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Clinicians unable to view patient records; paper downtime forms being staged.",
+      "workaround_status": "Paper patient census forms prepared.",
+      "additional_information_required": null,
+      "report_status": "RECEIVED",
+      "sync_status": "SYNCED"
+    },
+    {
+      "report_id": "RPT-0002",
+      "idempotency_key": "idem-rpt-002-20261201",
+      "department_id": "DEPT-ICU",
+      "system_id": "SYS-EHR",
+      "occurred_at": "2026-12-01T06:18:00+00:00",
+      "reported_at": "2026-12-01T06:25:00+00:00",
+      "description": "ICU monitors cannot pull patient data from EHR. Critical care charting delayed.",
+      "severity": "CRITICAL",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Manual charting in use; medication cross-checks slowed.",
+      "workaround_status": "Paper flowsheets activated.",
+      "additional_information_required": null,
+      "report_status": "RECEIVED",
+      "sync_status": "SYNCED"
+    },
+    {
+      "report_id": "RPT-0003",
+      "idempotency_key": "idem-rpt-003-20261201",
+      "department_id": "DEPT-PHARM",
+      "system_id": "SYS-PHARMACY",
+      "occurred_at": "2026-12-01T07:00:00+00:00",
+      "reported_at": "2026-12-01T07:05:00+00:00",
+      "description": "Pharmacy electronic medication order access intermittent. New orders queued manually.",
+      "severity": "MEDIUM",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Medication order verification delayed by approx. 30 minutes.",
+      "workaround_status": "Manual order verification in progress.",
+      "additional_information_required": null,
+      "report_status": "RECEIVED",
+      "sync_status": "SYNCED"
+    },
+    {
+      "report_id": "RPT-0004",
+      "idempotency_key": "idem-rpt-004-20261201",
+      "department_id": "DEPT-LAB",
+      "system_id": "SYS-LIS",
+      "occurred_at": "2026-12-01T07:30:00+00:00",
+      "reported_at": "2026-12-01T07:35:00+00:00",
+      "description": "LIS result reporting delayed. Pending test results not releasing to ordering clinicians.",
+      "severity": "MEDIUM",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Clinicians awaiting lab results; some tests repeated due to missing results.",
+      "workaround_status": "Phone results for critical values.",
+      "additional_information_required": null,
+      "report_status": "RECEIVED",
+      "sync_status": "SYNCED"
+    }
+  ]
+}

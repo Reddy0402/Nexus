@@ -1,0 +1,180 @@
+{
+  "dependency_edges": [
+    {
+      "edge_id": "EDGE-0001",
+      "source_node_id": "SYS-EHR",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "WF-PATIENT-RECORD-ACCESS",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "EHR provides patient chart information to the Patient Record Access workflow.",
+      "verification": "UNVERIFIED",
+      "verification_source": "System documentation"
+    },
+    {
+      "edge_id": "EDGE-0002",
+      "source_node_id": "WF-PATIENT-RECORD-ACCESS",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "DEPT-ED",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Patient Record Access workflow is used by the Emergency Department.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Department workflow mapping"
+    },
+    {
+      "edge_id": "EDGE-0003",
+      "source_node_id": "WF-PATIENT-RECORD-ACCESS",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "DEPT-ICU",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Patient Record Access workflow is used by the ICU.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Department workflow mapping"
+    },
+    {
+      "edge_id": "EDGE-0004",
+      "source_node_id": "SYS-ADT",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "WF-ADMISSION",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "ADT provides admission/discharge/transfer data to the Admission Workflow.",
+      "verification": "UNVERIFIED",
+      "verification_source": "System documentation"
+    },
+    {
+      "edge_id": "EDGE-0005",
+      "source_node_id": "WF-ADMISSION",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "DEPT-ED",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Admission Workflow is used by the Emergency Department.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Department workflow mapping"
+    },
+    {
+      "edge_id": "EDGE-0006",
+      "source_node_id": "SYS-LIS",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "WF-LABORATORY-PROCESSING",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "LIS provides sample tracking and results to Laboratory Processing workflow.",
+      "verification": "UNVERIFIED",
+      "verification_source": "System documentation"
+    },
+    {
+      "edge_id": "EDGE-0007",
+      "source_node_id": "WF-LABORATORY-PROCESSING",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "DEPT-LAB",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Laboratory Processing workflow is used by the Laboratory.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Department workflow mapping"
+    },
+    {
+      "edge_id": "EDGE-0008",
+      "source_node_id": "SYS-PHARMACY",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "WF-ELECTRONIC-ORDER-ACCESS",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "Pharmacy Management System provides electronic orders to Electronic Order Access workflow.",
+      "verification": "UNVERIFIED",
+      "verification_source": "System documentation"
+    },
+    {
+      "edge_id": "EDGE-0009",
+      "source_node_id": "WF-ELECTRONIC-ORDER-ACCESS",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "DEPT-PHARM",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Electronic Order Access workflow is used by the Pharmacy.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Department workflow mapping"
+    },
+    {
+      "edge_id": "EDGE-0010",
+      "source_node_id": "SYS-RIS",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "WF-IMAGING",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "RIS provides scheduling and order data to Imaging Workflow.",
+      "verification": "UNVERIFIED",
+      "verification_source": "System documentation"
+    },
+    {
+      "edge_id": "EDGE-0011",
+      "source_node_id": "SYS-PACS",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "WF-IMAGING",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "PACS provides image archiving to Imaging Workflow.",
+      "verification": "UNVERIFIED",
+      "verification_source": "System documentation"
+    },
+    {
+      "edge_id": "EDGE-0012",
+      "source_node_id": "WF-IMAGING",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "DEPT-RAD",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Imaging Workflow is used by Radiology.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Department workflow mapping"
+    },
+    {
+      "edge_id": "EDGE-0013",
+      "source_node_id": "DEPT-ED",
+      "source_node_type": "DEPARTMENT",
+      "target_node_id": "DEPT-ICU",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "POTENTIALLY_AFFECTS",
+      "description": "Emergency Department patient transfers may affect ICU capacity.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Operational procedure"
+    },
+    {
+      "edge_id": "EDGE-0014",
+      "source_node_id": "SYS-COMMS",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "DEPT-ED",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "USED_BY_DEPARTMENT",
+      "description": "Emergency Department uses Hospital Communication System for alerts.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Department workflow mapping"
+    },
+    {
+      "edge_id": "EDGE-0015",
+      "source_node_id": "SYS-COMMS",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "DEPT-ICU",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "USED_BY_DEPARTMENT",
+      "description": "ICU uses Hospital Communication System for alerts.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Department workflow mapping"
+    },
+    {
+      "edge_id": "EDGE-0016",
+      "source_node_id": "DEPT-IT",
+      "source_node_type": "DEPARTMENT",
+      "target_node_id": "SYS-EHR",
+      "target_node_type": "SYSTEM",
+      "relationship_type": "REQUIRES_CONFIRMATION_FROM",
+      "description": "Hospital IT confirms EHR restoration before reconnection.",
+      "verification": "UNVERIFIED",
+      "verification_source": "Recovery procedure"
+    }
+  ]
+}

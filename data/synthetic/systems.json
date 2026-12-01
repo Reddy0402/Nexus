@@ -1,0 +1,53 @@
+{
+  "systems": [
+    {
+      "system_id": "SYS-EHR",
+      "name": "EHR",
+      "display_name": "EHR / EMR",
+      "description": "Electronic Health Record / Electronic Medical Record system for patient charts.",
+      "availability_status": "AVAILABLE"
+    },
+    {
+      "system_id": "SYS-ADT",
+      "name": "ADT",
+      "display_name": "ADT (Admission, Discharge and Transfer)",
+      "description": "Patient admission, discharge, and transfer workflow system.",
+      "availability_status": "AVAILABLE"
+    },
+    {
+      "system_id": "SYS-LIS",
+      "name": "LIS",
+      "display_name": "LIS (Laboratory Information System)",
+      "description": "Laboratory sample tracking, test processing, and result reporting.",
+      "availability_status": "AVAILABLE"
+    },
+    {
+      "system_id": "SYS-PHARMACY",
+      "name": "Pharmacy Management System",
+      "display_name": "Pharmacy Management System",
+      "description": "Electronic medication order entry and pharmacy dispensing workflow.",
+      "availability_status": "AVAILABLE"
+    },
+    {
+      "system_id": "SYS-RIS",
+      "name": "RIS",
+      "display_name": "RIS (Radiology Information System)",
+      "description": "Radiology scheduling, order management, and reporting workflow.",
+      "availability_status": "AVAILABLE"
+    },
+    {
+      "system_id": "SYS-PACS",
+      "name": "PACS",
+      "display_name": "PACS (Picture Archiving and Communication System)",
+      "description": "Medical image storage, retrieval, and distribution.",
+      "availability_status": "AVAILABLE"
+    },
+    {
+      "system_id": "SYS-COMMS",
+      "name": "Hospital Communication System",
+      "display_name": "Hospital Communication System",
+      "description": "Internal hospital communication, paging, and alerting infrastructure.",
+      "availability_status": "AVAILABLE"
+    }
+  ]
+}

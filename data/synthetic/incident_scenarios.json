@@ -1,0 +1,147 @@
+{
+  "scenario_id": "citycare-core-scenario",
+  "description": "Core synthetic scenario (guide §22): seven departments report access failures within 20 minutes. Root cause is NOT stated; NEXUS must treat it as a possible common infrastructure disruption needing verification. All data is fictional.",
+  "incident_reports": [
+    {
+      "report_id": "RPT-0005",
+      "idempotency_key": "scn-idem-001",
+      "department_id": "DEPT-ED",
+      "system_id": "SYS-EHR",
+      "occurred_at": "2026-12-01T09:15:00+00:00",
+      "reported_at": "2026-12-01T09:16:00+00:00",
+      "description": "EHR and digital admission workflow unavailable in the Emergency Department.",
+      "severity": "HIGH",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Digital admission and chart access unavailable.",
+      "workaround_status": "",
+      "additional_information_required": "",
+      "report_status": "RECEIVED",
+      "sync_status": ""
+    },
+    {
+      "report_id": "RPT-0006",
+      "idempotency_key": "scn-idem-002",
+      "department_id": "DEPT-LAB",
+      "system_id": "SYS-LIS",
+      "occurred_at": "2026-12-01T09:18:00+00:00",
+      "reported_at": "2026-12-01T09:19:00+00:00",
+      "description": "LIS unavailable; test orders and results delayed.",
+      "severity": "HIGH",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Test orders and results delayed.",
+      "workaround_status": "",
+      "additional_information_required": "",
+      "report_status": "RECEIVED",
+      "sync_status": ""
+    },
+    {
+      "report_id": "RPT-0007",
+      "idempotency_key": "scn-idem-003",
+      "department_id": "DEPT-PHARM",
+      "system_id": "SYS-PHARMACY",
+      "occurred_at": "2026-12-01T09:20:00+00:00",
+      "reported_at": "2026-12-01T09:21:00+00:00",
+      "description": "Electronic medication-order information inaccessible in the Pharmacy.",
+      "severity": "HIGH",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Electronic medication-order information inaccessible.",
+      "workaround_status": "",
+      "additional_information_required": "Confirm whether the approved pharmacy downtime procedure is active.",
+      "report_status": "RECEIVED",
+      "sync_status": ""
+    },
+    {
+      "report_id": "RPT-0008",
+      "idempotency_key": "scn-idem-004",
+      "department_id": "DEPT-ADMIN",
+      "system_id": "SYS-ADT",
+      "occurred_at": "2026-12-01T09:23:00+00:00",
+      "reported_at": "2026-12-01T09:24:00+00:00",
+      "description": "Admission and discharge workflows disrupted in Administration.",
+      "severity": "MEDIUM",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Admission and discharge workflows disrupted.",
+      "workaround_status": "",
+      "additional_information_required": "",
+      "report_status": "RECEIVED",
+      "sync_status": ""
+    },
+    {
+      "report_id": "RPT-0009",
+      "idempotency_key": "scn-idem-005",
+      "department_id": "DEPT-ICU",
+      "system_id": "SYS-EHR",
+      "occurred_at": "2026-12-01T09:26:00+00:00",
+      "reported_at": "2026-12-01T09:27:00+00:00",
+      "description": "ICU patient monitoring reported operational, but central EHR access is unavailable.",
+      "severity": "HIGH",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Monitoring operational; central EHR access unavailable.",
+      "workaround_status": "",
+      "additional_information_required": "",
+      "report_status": "RECEIVED",
+      "sync_status": ""
+    },
+    {
+      "report_id": "RPT-0010",
+      "idempotency_key": "scn-idem-006",
+      "department_id": "DEPT-RAD",
+      "system_id": "SYS-RIS",
+      "occurred_at": "2026-12-01T09:30:00+00:00",
+      "reported_at": "2026-12-01T09:31:00+00:00",
+      "description": "Imaging workflow access interrupted in Radiology.",
+      "severity": "MEDIUM",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Imaging workflow access interrupted.",
+      "workaround_status": "",
+      "additional_information_required": "",
+      "report_status": "RECEIVED",
+      "sync_status": ""
+    },
+    {
+      "report_id": "RPT-0011",
+      "idempotency_key": "scn-idem-007",
+      "department_id": "DEPT-HR",
+      "system_id": "",
+      "occurred_at": "2026-12-01T09:35:00+00:00",
+      "reported_at": "2026-12-01T09:36:00+00:00",
+      "description": "Staffing availability information incomplete in Human Resources.",
+      "severity": "LOW",
+      "source": "manual entry",
+      "verification_status": "REPORTED",
+      "operational_impact": "Staffing availability information incomplete.",
+      "workaround_status": "",
+      "additional_information_required": "Identify which staffing data source is unavailable.",
+      "report_status": "RECEIVED",
+      "sync_status": ""
+    }
+  ],
+  "recovery_reconciliation_examples": [
+    {
+      "department_id": "DEPT-ED",
+      "task": "Re-enter paper downtime census entries into the EHR once restored.",
+      "status": "NOT_STARTED"
+    },
+    {
+      "department_id": "DEPT-LAB",
+      "task": "Reconcile manually logged test orders against LIS order queue.",
+      "status": "NOT_STARTED"
+    },
+    {
+      "department_id": "DEPT-PHARM",
+      "task": "Verify medication orders processed under downtime procedure against restored records.",
+      "status": "NOT_STARTED"
+    },
+    {
+      "department_id": "DEPT-ADMIN",
+      "task": "Reconcile paper admission/discharge forms with ADT.",
+      "status": "NOT_STARTED"
+    }
+  ]
+}
