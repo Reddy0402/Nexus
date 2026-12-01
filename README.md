@@ -24,7 +24,7 @@ It is an operational intelligence and coordination layer. It is not an autonomou
 
 | Part | Owner | State |
 |---|---|---|
-| Backend API, database, synthetic data, dependency graph, resilience, audit | Sai Teja Reddy | Done, merged to `main` (86 tests) |
+| Backend API, database, synthetic data, dependency graph, resilience, audit | Sai Teja Reddy | Done, merged to `main` |
 | AI service (eight agents, LangGraph orchestration) | Sanskaar Singh | In progress |
 | Streamlit dashboard | Sanskaar Singh | In progress |
 | Demo script and end-to-end tests | Both | Planned |
@@ -40,7 +40,7 @@ pip install -r requirements.txt
 
 python -m app.scripts.seed --scenario   # optional: load the synthetic CityCare data (safe to repeat)
 uvicorn app.main:app --reload           # tables are created on startup
-pytest                                  # 86 tests, in-memory database, no AI service needed
+pytest                                  # runs the whole suite on an in-memory database; no AI service needed
 ```
 
 - API docs: http://127.0.0.1:8000/docs
