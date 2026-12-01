@@ -1,0 +1,26 @@
+# NEXUS - Member 2 (AI + frontend) dependencies.
+# Tested with Python 3.13.7. Minimum supported: Python 3.11 (uses enum.StrEnum).
+#
+# NOTE: The team guide asks both members to agree ONE dependency manager and
+# pin versions together. requirements.txt is used here because the guide's
+# example commands use `pip install -r requirements.txt`. Sai's backend
+# dependencies (fastapi, uvicorn, sqlmodel, networkx, ...) are intentionally
+# NOT listed; merge them into this file when the decision is made.
+
+pydantic>=2.7,<3
+pydantic-settings>=2.4,<3
+langgraph>=1.2,<2
+streamlit>=1.51,<2
+plotly>=6,<8
+httpx>=0.28,<1
+
+# AI HTTP service (python -m ai.service). Starlette + uvicorn are used directly (no FastAPI):
+# they were already installed as Streamlit dependencies, so nothing new is installed, and the
+# service needs only routing + lifespan. Keep the BACKEND in its own environment: it uses
+# pydantic v1, this project uses pydantic v2 (the two cannot share one environment).
+starlette>=0.40,<2
+uvicorn>=0.30,<1
+
+# Dev / test
+pytest>=8,<10
+ruff>=0.6

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Secrets and local configuration (never commit real keys)
+.env
+.env.*
+!.env.example
+
+# Local databases / data (synthetic data under data/synthetic/ is tracked)
+*.db
+*.sqlite
+*.sqlite3
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local AI-service job ledger (SQLite)
+.nexus/
