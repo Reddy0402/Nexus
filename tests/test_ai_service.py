@@ -17,9 +17,11 @@ class FakeAI:
 
     def __init__(self):
         self.jobs = []
+        self.calls = 0  # every delivery attempt, including failed ones
         self.mode = "ok"  # ok | http500 | down
 
     def handler(self, request: httpx.Request) -> httpx.Response:
+        self.calls += 1
         if self.mode == "down":
             raise httpx.ConnectError("connection refused", request=request)
         if self.mode == "http500":
@@ -197,3 +199,71 @@ def test_health_values_are_validated_and_query_params_still_work(client):
     assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
     assert client.post(f"{RES}/health", params={"api_status": "degraded"}).json()["api_status"] == "DEGRADED"
     assert client.get(f"{RES}/status").json()["ai_provider_status"] == "AVAILABLE"  # rejected call changed nothing
+
+
+# --- review fixes -----------------------------------------------------------------
+
+def test_result_arriving_before_dispatch_returns_is_not_overwritten(client, ai, engine, monkeypatch):
+    from sqlmodel import Session
+
+    from app.schemas.assessment import AssessmentResultSubmit
+
+    def very_fast_ai(assessment_id, context):
+        # the AI service answers (callback) before our dispatch call has returned
+        with Session(engine) as other:
+            assessment_service.submit_result(other, assessment_id, AssessmentResultSubmit(status="COMPLETED", summary="done"))
+        return True, ""
+
+    monkeypatch.setattr(ai_dispatch, "dispatch_job", very_fast_ai)
+    client.post(R, json=make_report(1))
+    a = client.post(A, json={"report_ids": ["RPT-0001"]}).json()
+    assert a["status"] == "COMPLETED" and a["summary"] == "done"
+    assert client.get(f"{A}/ASM-0001").json()["status"] == "COMPLETED"
+
+
+def test_malformed_ai_service_url_is_a_failed_delivery_not_a_500(client, monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_URL", "http://[not-a-url")
+    ai_dispatch.set_transport(None)
+    client.post(R, json=make_report(1))
+    r = client.post(A, json={"report_ids": ["RPT-0001"]})
+    assert r.status_code == 201 and r.json()["status"] == "PENDING" and r.json()["failure_reason"]
+
+
+def test_dead_ai_service_is_tried_once_per_trigger_not_once_per_job(client, ai):
+    ai.mode = "down"
+    client.post(R, json=make_report(1))
+    for _ in range(3):
+        client.post(A, json={"report_ids": ["RPT-0001"]})
+    calls_before = ai.calls
+    out = client.post(f"{A}/process-pending").json()
+    assert out["still_pending"] == 3 and out["dispatched"] == 0
+    assert ai.calls - calls_before == 1  # stopped after the first delivery failure
+
+
+def test_mode_change_succeeds_even_if_redispatch_blows_up(client, ai, monkeypatch):
+    import app.api.v1.resilience as resilience_api
+
+    def boom(db):
+        raise RuntimeError("redispatch exploded")
+
+    monkeypatch.setattr(resilience_api, "process_pending", boom)
+    assert client.post(f"{RES}/mode", json={"mode": "OFFLINE"}).status_code == 200
+    assert client.post(f"{RES}/health", json={"ai_provider_status": "DEGRADED"}).status_code == 200
+    assert client.get(f"{RES}/status").json()["mode"] == "OFFLINE"
+
+
+def test_unexpected_dispatch_exception_is_a_failed_delivery_not_a_500(client, monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_URL", "http://ai.test")
+
+    def explode(request):
+        raise RuntimeError("not an httpx error")
+
+    ai_dispatch.set_transport(httpx.MockTransport(explode))
+    try:
+        client.post(R, json=make_report(1))
+        r = client.post(A, json={"report_ids": ["RPT-0001"]})
+        assert r.status_code == 201 and r.json()["status"] == "PENDING"
+        assert "AI dispatch error" in r.json()["failure_reason"]
+        assert client.post(f"{RES}/mode", json={"mode": "CONNECTED"}).status_code == 200
+    finally:
+        ai_dispatch.set_transport(None)

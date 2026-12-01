@@ -9,6 +9,7 @@ Routes:
 - POST   /api/v1/sync/queue/{id}/retry  Retry a failed/pending sync item
 """
 
+import logging
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session
@@ -38,6 +39,15 @@ from app.services.assessment_service import process_pending
 from app.services.sync_service import run_sync
 
 router = APIRouter(prefix="/resilience", tags=["resilience"])
+logger = logging.getLogger("nexus.resilience")
+
+
+def _resume_pending(db: Session) -> None:
+    """Re-dispatch pending assessments; a failure here must never fail the mode/health change."""
+    try:
+        process_pending(db)
+    except Exception:
+        logger.exception("Resuming pending assessments failed")
 
 
 @router.get("/status", response_model=ResilienceStateResponse)
@@ -58,7 +68,7 @@ def set_mode(
     remain pending.
     """
     state = change_mode(db, mode_request)
-    process_pending(db)  # resume pending assessments if the platform now allows it
+    _resume_pending(db)  # resume pending assessments if the platform now allows it
     return ResilienceStateResponse(
         mode=state.mode,
         api_status=state.api_status,
@@ -96,7 +106,7 @@ def set_health(
         reason=body.reason,
     )
     if changed:
-        process_pending(db)  # resume pending assessments when provider access returns
+        _resume_pending(db)  # resume pending assessments when provider access returns
         db.refresh(state)
     return ResilienceStateResponse(
         mode=state.mode,

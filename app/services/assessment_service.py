@@ -209,18 +209,23 @@ def _dispatch(db: Session, assessment: Assessment) -> bool:
         )
         db.commit()
         return False
-    assessment.status = "IN_PROGRESS"
-    assessment.dispatched_at = now
-    assessment.dispatch_attempts = (assessment.dispatch_attempts or 0) + 1
-    assessment.failure_reason = ""
-    assessment.updated_at = now
+    # The AI service may already have posted its result while we were waiting for the reply.
+    # Re-read the row and never move a finished assessment back to IN_PROGRESS.
+    db.refresh(assessment)
+    attempt = (assessment.dispatch_attempts or 0) + 1
+    assessment.dispatch_attempts = attempt
+    if assessment.status not in ("COMPLETED", "FAILED"):
+        assessment.status = "IN_PROGRESS"
+        assessment.dispatched_at = now
+        assessment.failure_reason = ""
+        assessment.updated_at = now
     db.add(assessment)
     create_audit_event(
         db,
         event_type="assessment_dispatched",
         entity_type="assessment",
         entity_id=assessment.assessment_id,
-        details={"attempt": assessment.dispatch_attempts},
+        details={"attempt": attempt},
     )
     db.commit()
     return True
@@ -366,6 +371,10 @@ def process_pending(db: Session) -> ProcessPendingResponse:
             completed += 1
         elif a.status == "IN_PROGRESS":
             dispatched += 1
+        elif a.status == "PENDING" and _orchestrator is None:
+            # Delivery failed: the AI service is most likely down. Stop here instead of
+            # waiting for a timeout on every remaining job; the next trigger retries them all.
+            break
     _refresh_pending_count(db)
     return ProcessPendingResponse(
         processed=len(pending),

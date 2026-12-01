@@ -46,6 +46,9 @@ def dispatch_job(assessment_id: str, context: Dict[str, Any]) -> Tuple[bool, str
     except httpx.HTTPError as exc:
         logger.warning("Dispatch of %s failed: %s", assessment_id, exc)
         return False, f"AI service unreachable: {exc.__class__.__name__}: {exc}"
+    except Exception as exc:  # bad AI_SERVICE_URL (httpx.InvalidURL), unserialisable context, ...
+        logger.exception("Dispatch of %s failed unexpectedly", assessment_id)
+        return False, f"AI dispatch error: {exc.__class__.__name__}: {exc}"
     if resp.status_code // 100 != 2:
         logger.warning("Dispatch of %s rejected with HTTP %s", assessment_id, resp.status_code)
         return False, f"AI service returned HTTP {resp.status_code}"

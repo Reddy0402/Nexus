@@ -1,6 +1,6 @@
 # Backend <-> AI Service Contract (HTTP)
 
-Status: **proposal from the backend side**, built and tested against a fake AI service. Items marked **(to confirm)** need Sanskaar's agreement before integration. Companion to `API_CONTRACT.md`.
+Status: **agreed by both sides** for the four integration points (job endpoint, idempotent `job_id`, embedded `dependency_context`, provider-health rule). The 5-minute stuck-job timeout, the 3-attempt limit and "no authentication in the prototype" are backend defaults that were not objected to; change them via the environment variables in section 5. Built and tested against a fake AI service. Companion to `API_CONTRACT.md`.
 
 The backend and the AI service are separate services (the AI side may use a different pydantic version). They talk only over HTTP.
 
@@ -39,9 +39,9 @@ Backend                                   AI service
 
 - `job_id` is the backend's assessment ID (`ASM-NNNN`).
 - `verified_feedback` is **all** stored corrections (no status filter, no cap). The AI layer filters per agent. It is `[]` when the request set `include_verified_feedback=false`.
-- `dependency_context` is keyed by each distinct reported `system_id`, each value being the exact response of `GET /api/v1/dependencies/{system_id}?max_depth=3` (every path is `POTENTIAL`; **(to confirm)** the AI service may instead call that endpoint itself).
+- `dependency_context` is keyed by each distinct reported `system_id`, each value being the exact response of `GET /api/v1/dependencies/{system_id}?max_depth=3` (every path is `POTENTIAL`). **Confirmed:** the AI service uses this embedded context and does not call the dependency endpoint itself.
 - Expected reply: any 2xx, normally `202 {"job_id": "ASM-0001", "status": "ACCEPTED"}`. Anything else, or no connection within `AI_DISPATCH_TIMEOUT_SECONDS` (default 5), counts as a failed delivery.
-- **Idempotency (to confirm):** the backend may send the same `job_id` more than once (re-dispatch after a timeout). The AI service must treat a repeated `job_id` as the same job and not run it twice, or must tolerate a second result.
+- **Idempotency (confirmed):** the backend may send the same `job_id` more than once (re-dispatch after a timeout). The AI service treats a repeated `job_id` as the same job and handles the retry safely.
 
 ## 2. Result (AI service -> backend)
 
@@ -64,7 +64,7 @@ Backend                                   AI service
 | `IN_PROGRESS` with no result after `AI_JOB_STUCK_SECONDS` (default 300) | back to `PENDING` and re-dispatched (audited `assessment_dispatch_timeout`) |
 | ... and `AI_MAX_DISPATCH_ATTEMPTS` (default 3) accepted attempts already used | `FAILED` ("AI service returned no result after N attempt(s)") |
 
-Re-dispatch of `PENDING` assessments (and the stuck-job check) runs on: `POST /api/v1/assessments/process-pending`, a change to `CONNECTED` mode, and a health update that changes any status. **(to confirm)** whether the AI service wants a separate periodic trigger for the timeout check.
+Re-dispatch of `PENDING` assessments (and the stuck-job check) runs on: `POST /api/v1/assessments/process-pending`, a change to `CONNECTED` mode, and a health update that changes any status. There is no background scheduler: if a periodic check is wanted, call `POST /api/v1/assessments/process-pending` on a timer (open).
 
 ## 4. Provider health notification (AI service -> backend)
 
@@ -78,7 +78,7 @@ Re-dispatch of `PENDING` assessments (and the stuck-job check) runs on: `POST /a
 - **Idempotent:** repeating the current value is a no-op (no audit event, no re-dispatch), so the adapter does not need to dedupe, though it should still avoid chatty reporting. Only a change creates an audit event.
 - `UNAVAILABLE` (or backend mode `AI_UNAVAILABLE`/`OFFLINE`): new assessments stay `PENDING`; report capture is unaffected.
 - Back to `AVAILABLE`: pending assessments are dispatched immediately.
-- Suggested adapter behaviour **(to confirm)**: report `UNAVAILABLE` after N consecutive provider failures (for example 3), and `AVAILABLE` on the first success afterwards.
+- Adapter behaviour (confirmed): report `UNAVAILABLE` after 3 consecutive provider failures, and `AVAILABLE` on the first successful provider call afterwards.
 
 ## 5. Configuration (backend environment)
 
@@ -90,11 +90,19 @@ Re-dispatch of `PENDING` assessments (and the stuck-job check) runs on: `POST /a
 | `AI_JOB_STUCK_SECONDS` | `300` | Time before an unanswered job is re-dispatched. |
 | `AI_MAX_DISPATCH_ATTEMPTS` | `3` | Accepted dispatches before the job is failed. |
 
-No authentication between the services in the prototype **(to confirm)**: both run locally or on a trusted network.
+No authentication between the services in the prototype (assumed, no objection): both run locally or on a trusted network. The AI service runs on Python 3.12 with pydantic v2; the backend runs on Python 3.12 with pydantic v1, and they communicate only over HTTP.
 
-## 6. Open items
+## 6. Decisions
 
-1. AI service endpoint path and idempotency behaviour (section 1).
-2. Embedded `dependency_context` versus the AI service calling the graph endpoint.
-3. Timeout value and who triggers the stuck-job check.
-4. Health reporting thresholds.
+Confirmed by both sides:
+1. Job endpoint `POST {AI_SERVICE_URL}/api/v1/jobs/assessments`.
+2. A repeated `job_id` is handled idempotently by the AI service.
+3. The backend embeds `dependency_context`; the AI service does not call the dependency endpoint.
+4. Provider health: `UNAVAILABLE` after 3 consecutive failures, `AVAILABLE` on the first success.
+5. Separate services: backend pydantic v1, AI service pydantic v2, Python 3.12 on both.
+
+Assumed defaults, not yet explicitly confirmed:
+- Stuck-job timeout 300 s and 3 accepted dispatch attempts.
+- No inter-service authentication in the prototype.
+
+Open: whether a periodic `process-pending` trigger is wanted (section 3).
