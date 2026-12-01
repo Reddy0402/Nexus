@@ -184,6 +184,9 @@ def _run(db: Session, assessment: Assessment) -> None:
         logger.warning("Assessment %s failed: %s", assessment.assessment_id, exc)
         _fail(db, assessment, str(exc))
         return
+    if submit.status == "PENDING":
+        _return_to_queue(db, assessment, submit.failure_reason)
+        return
     _apply_result(db, assessment, submit)
 
 
@@ -344,12 +347,41 @@ def submit_result(db: Session, assessment_id: str, result: AssessmentResultSubmi
     assessment = get_assessment_row(db, assessment_id)
     if assessment.status in ("COMPLETED", "FAILED"):
         raise NexusError(409, "CONFLICT", f"Assessment {assessment_id} is already {assessment.status}", {"status": assessment.status})
+    if result.status == "PENDING":
+        _return_to_queue(db, assessment, result.failure_reason)
+        _refresh_pending_count(db)
+        db.refresh(assessment)
+        return assessment
     if result.status == "COMPLETED":
         ensure_refs_resolve(db, result)  # all-or-nothing: raises before anything is written
     _apply_result(db, assessment, result)
     _refresh_pending_count(db)
     db.refresh(assessment)
     return assessment
+
+
+def _return_to_queue(db: Session, assessment: Assessment, reason: str) -> None:
+    """The AI service cannot run the job now (e.g. provider unavailable): back to PENDING.
+
+    The accepted attempt is not counted against the attempt limit. The job is not re-sent
+    immediately; it is re-dispatched by the next trigger (provider health back to AVAILABLE,
+    mode change, or POST /assessments/process-pending), so an outage does not cause a retry loop.
+    """
+    if assessment.status == "IN_PROGRESS":
+        assessment.dispatch_attempts = max(0, (assessment.dispatch_attempts or 0) - 1)
+    assessment.status = "PENDING"
+    assessment.failure_reason = reason
+    assessment.dispatched_at = ""
+    assessment.updated_at = _now_iso()
+    db.add(assessment)
+    create_audit_event(
+        db,
+        event_type="assessment_returned_pending",
+        entity_type="assessment",
+        entity_id=assessment.assessment_id,
+        details={"reason": reason},
+    )
+    db.commit()
 
 
 def process_pending(db: Session) -> ProcessPendingResponse:

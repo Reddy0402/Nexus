@@ -48,9 +48,21 @@ Backend                                   AI service
 `POST {callback_url}` = `POST /api/v1/assessments/{job_id}/result`. Body and validation rules are in `API_CONTRACT.md` (Assessments).
 
 - All `evidence_refs` must be typed `{ref_type, ref_id, note}` and resolve; otherwise the whole result is rejected with `422 UNRESOLVED_EVIDENCE_REF` and nothing is saved. Fix the refs and re-send.
-- To report that the job failed: send `{"status": "FAILED", "failure_reason": "..."}`.
-- `409 CONFLICT` means the assessment already has a final result (a duplicate callback). It is safe to stop retrying.
+- `status` is `COMPLETED`, `FAILED` or `PENDING`.
+  - `COMPLETED` requires a non-empty `summary` (an empty result is a 422 and is **not** stored, because `COMPLETED` is final).
+  - `FAILED`: `{"status": "FAILED", "failure_reason": "..."}`. Needs nothing else and is never rejected for evidence refs.
+  - `PENDING`: `{"status": "PENDING", "failure_reason": "LLM provider unavailable"}` returns the job to the backend queue without using a dispatch attempt. The backend does not re-send it immediately; it is re-dispatched by the next trigger (provider health back to `AVAILABLE`, a mode change, or `process-pending`), so report health `UNAVAILABLE` too.
+- Response codes: 200 saved; 404 unknown job (stop); 409 already final, a duplicate callback (stop); 422 invalid (stop, see below); 5xx or connection error (retry with backoff).
 - A late result is accepted as long as the assessment is not yet `COMPLETED` or `FAILED`.
+- Fields not in the schema are ignored on findings and recommendations, and rejected on evidence refs, so do not rely on extra fields being stored.
+
+### Callback rules (recommended AI-service behaviour)
+
+- **Duplicate `job_id`.** The backend re-sends a `job_id` only when it has no result: an earlier delivery failed, or an accepted job stayed silent past `AI_JOB_STUCK_SECONDS`. After `AI_MAX_DISPATCH_ATTEMPTS` accepted attempts it marks the job `FAILED`. So: running -> reply 202, do not start a second run; finished and callback accepted (200/409) -> reply 202, do nothing; finished but callback not delivered -> re-send the callback without re-running the LLM; failed locally with no callback -> re-execute. Prefer sending a `FAILED` callback for terminal failures so the backend does not re-send.
+- **Provider unavailable.** At dispatch time reply `503` (the backend keeps the job `PENDING` and retries when health is `AVAILABLE`). Mid-run, retry the provider briefly with backoff inside the stuck window, report health, and if it still fails send the `PENDING` callback. Do not hold jobs long-term; the backend owns the queue.
+- **Partial agent failure.** `COMPLETED` is final and the backend has no "partial" status. Retry a failed agent a bounded number of times first. If Incident Intelligence or the coordinator fails, send `FAILED`. If an optional agent fails, send `COMPLETED` with the other findings, add a `missing_information` entry such as "Pharmacy Continuity agent failed (timeout); pharmacy impact NOT assessed", and lower the confidence. Never imply "no impact" for an area that was not assessed. Re-running needs a new assessment request.
+- **422 on the callback.** Do not retry the same payload. For `UNRESOLVED_EVIDENCE_REF` the `details` list names every bad ref; send a `FAILED` callback whose `failure_reason` lists them, so the job does not wait for the timeout.
+- **Long jobs.** There is no heartbeat. A job with no result after `AI_JOB_STUCK_SECONDS` (300 s) is re-sent, so keep jobs under that or raise the variable.
 
 ## 3. Assessment lifecycle on the backend
 
@@ -60,6 +72,7 @@ Backend                                   AI service
 | Dispatch accepted | `IN_PROGRESS` (`dispatched_at`, `dispatch_attempts` + 1; audited `assessment_dispatched`) |
 | Dispatch failed (service down, non-2xx) | stays `PENDING`, `failure_reason` explains (audited `assessment_dispatch_failed`). Retried by `process-pending`. Does not count towards the attempt limit. |
 | Result callback `COMPLETED` | `COMPLETED` |
+| Result callback `PENDING` (e.g. provider unavailable) | back to `PENDING`, attempt handed back (audited `assessment_returned_pending`); re-sent on the next trigger |
 | Result callback `FAILED`, or unresolvable refs from an in-process orchestrator | `FAILED` |
 | `IN_PROGRESS` with no result after `AI_JOB_STUCK_SECONDS` (default 300) | back to `PENDING` and re-dispatched (audited `assessment_dispatch_timeout`) |
 | ... and `AI_MAX_DISPATCH_ATTEMPTS` (default 3) accepted attempts already used | `FAILED` ("AI service returned no result after N attempt(s)") |
