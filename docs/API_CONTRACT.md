@@ -98,10 +98,10 @@ Rules:
 ### Assessments (§16.5: backend = route + persistence; Sanskaar = agent workflow)
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/assessments` | Body `{incident_id?, report_ids?, include_verified_feedback, requested_by}` (one of the first two required; 404 for unknown IDs). 201. Runs immediately only if the mode is `CONNECTED`, the provider is not `UNAVAILABLE`, and an orchestrator is registered; otherwise it stays `PENDING` (audited `assessment_deferred`). |
+| POST | `/assessments` | Body `{incident_id?, report_ids?, include_verified_feedback, requested_by}` (one of the first two required; 404 for unknown IDs). 201. The job is dispatched to the AI service (status `IN_PROGRESS`) only if the mode is `CONNECTED`, the provider is not `UNAVAILABLE`, and an AI service is configured; otherwise it stays `PENDING` (audited `assessment_deferred`). The result arrives later through `POST /assessments/{id}/result`. |
 | GET | `/assessments`, `/assessments/{id}` | Includes `findings[]` and `recommendations[]`. Filters `status`, `incident_id`. |
 | POST | `/assessments/{id}/result` | Persist structured output: `{status: COMPLETED or FAILED, summary, incident_pattern_hypothesis, confirmed_impacts[], potential_impacts[], contradictions[], missing_information[], findings[], recommendations[], failure_reason}`. A finding with no `evidence_refs` is saved with `needs_verification=true`. 409 if already finished. Evidence refs are validated, all-or-nothing (below). |
-| POST | `/assessments/process-pending` | Resume pending assessments. Also triggered automatically when the mode or provider health changes. |
+| POST | `/assessments/process-pending` | Re-dispatch pending assessments and re-queue jobs the AI service never answered. Returns `{processed, completed, dispatched, still_pending, deferred_reason}`. Also triggered automatically when the mode or provider health changes. |
 
 **Evidence references.** `evidence_refs` on findings and recommendations, and on items inside `confirmed_impacts`, `potential_impacts` and `contradictions`, is a list of `{ref_type, ref_id, note}`. `note` is optional and returned as `""` when absent. The list is stored and returned as a JSON list.
 
@@ -121,7 +121,7 @@ If any ref does not exist, **nothing is saved** and the response is 422, listing
 
 Malformed refs (unknown `ref_type`, bad ID format, plain strings) are ordinary `VALIDATION_ERROR`s. When the registered orchestrator returns unresolved refs, the assessment is stored as `FAILED` with the bad refs in `failure_reason`.
 
-**Orchestrator hook (Python):** `from app.services.assessment_service import set_orchestrator`. The registered function receives `{assessment_id, incident_id, requested_by, reports[], incident, verified_feedback[]}` and returns a dict shaped like the `/result` body. It must not open its own database connection. If it raises or returns invalid data, the assessment is stored as `FAILED`.
+**AI service.** The AI agents run as a separate HTTP service. The backend dispatches each assessment to it and the AI service calls `POST /assessments/{id}/result` with the structured output. The dispatch request, callback, timeouts and provider-health notification are specified in `AI_SERVICE_CONTRACT.md`. (An in-process hook, `assessment_service.set_orchestrator`, still exists for tests and takes precedence when registered.)
 
 ### Feedback
 | Method | Path | Notes |
@@ -144,7 +144,7 @@ Malformed refs (unknown `ref_type`, bad ID format, plain strings) are ordinary `
 |---|---|---|
 | GET | `/resilience/status` | `mode, api_status, ai_provider_status, reporting_channel_status, queued_report_count, pending_assessment_count, failed_sync_count, last_successful_sync_at, last_health_check_at`. |
 | POST | `/resilience/mode` | `{mode, actor_label, reason}`. Returning to `CONNECTED` resumes pending assessments. |
-| POST | `/resilience/health` | Query `api_status`, `ai_provider_status`, `reporting_channel_status`. Provider back to `AVAILABLE` resumes pending assessments. |
+| POST | `/resilience/health` | JSON body `{api_status?, ai_provider_status?, reporting_channel_status?, actor_label?, reason?}` (query parameters also work). Values must be `AVAILABLE`, `DEGRADED` or `UNAVAILABLE` (else 422). **Idempotent:** repeating the current value is a no-op (no audit event). A change to the provider back to `AVAILABLE` dispatches pending assessments. |
 | POST | `/sync/queue` | 201. `{report_id, idempotency_key, sync_status?, ...}`. Idempotent. A bad `sync_status` -> 422. |
 | GET | `/sync/queue` | Filter `sync_status`. Items: `id, report_id, idempotency_key, sync_status, failure_reason, retry_count`. Use `id` for retry/result calls. `report_id` is `""` until the queued report has synced. |
 | POST | `/sync/queue/{id}/retry` | -> `SYNCING`, `retry_count` + 1. |
@@ -158,7 +158,7 @@ Malformed refs (unknown `ref_type`, bad ID format, plain strings) are ordinary `
 | GET | `/audit/{id}` | `id` or `audit_event_id`. |
 
 Audit event: `id, audit_event_id, event_type, entity_type, entity_id, actor_label, actor_role, event_timestamp, details (JSON string), created_at`.
-Event types emitted: `report_submitted, report_queued, report_updated, incident_created, assessment_created, assessment_deferred, assessment_completed, assessment_failed, human_correction, recommendation_approved, recommendation_rejected, action_assigned, action_status_updated, department_status_updated, department_restoration_confirmed, system_status_updated, sync_queued, sync_attempted, sync_synced, sync_failed, sync_retry, sync_deferred, mode_changed, health_check`.
+Event types emitted: `report_submitted, report_queued, report_updated, incident_created, assessment_created, assessment_deferred, assessment_dispatched, assessment_dispatch_failed, assessment_dispatch_timeout, assessment_completed, assessment_failed, human_correction, recommendation_approved, recommendation_rejected, action_assigned, action_status_updated, department_status_updated, department_restoration_confirmed, system_status_updated, sync_queued, sync_attempted, sync_synced, sync_failed, sync_retry, sync_deferred, mode_changed, health_check`.
 
 ## Changes Sanskaar should know about
 
@@ -168,17 +168,17 @@ Event types emitted: `report_submitted, report_queued, report_updated, incident_
 4. The error body is `{"error": {...}}`, not `{"detail": ...}`.
 5. `POST /reports` returns 201 / 200 / 202 as described; `idempotency_key` is required.
 6. Audit is at `/api/v1/audit` (alias `/audit_events`); `details` is JSON.
-7. Assessment results are persisted via `POST /assessments/{id}/result` or by returning a result dict from the registered orchestrator.
+7. The AI service is separate: the backend dispatches jobs over HTTP and the AI service posts results to `POST /assessments/{id}/result` (see `AI_SERVICE_CONTRACT.md`). `POST /resilience/health` takes a JSON body, validates values, and ignores repeats.
 8. Several tables gained columns (assessments, incidents, sync-queue payload, dependency edges, and a new `id_counters` table). Delete any old local `nexus.db` before the first run.
 9. Seed data: IDs are uppercased, edge IDs are added, and `data/synthetic/incident_scenarios.json` holds the guide §22 scenario (`RPT-0005` to `RPT-0011`).
 
 ## Running
 
+See `BACKEND_SETUP.md`. In short:
+
 ```
-pip install -r requirements.txt
-python -m app.scripts.seed --scenario      # optional: load synthetic CityCare data (idempotent)
+pip install -r requirements.txt            # Python 3.12
+python -m app.scripts.seed --scenario      # optional: synthetic CityCare data (idempotent)
 uvicorn app.main:app --reload              # tables are created on startup
 pytest                                     # in-memory DB per test, never touches nexus.db
 ```
-
-Set `SEED_ON_STARTUP=1` to seed automatically at startup. Pydantic v1 does not import under Python 3.14; use Python 3.12 or earlier.

@@ -15,6 +15,7 @@ Behaviour by operating mode (§9):
 
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from sqlmodel import Session, func, select
@@ -28,7 +29,10 @@ from app.models.recommendation import Recommendation
 from app.schemas.assessment import AssessmentRequest, AssessmentResultSubmit, ProcessPendingResponse
 from app.schemas.common import dump_list, json_list
 from app.services.id_service import next_id
+from app.core import config
+from app.services import ai_dispatch
 from app.services.evidence_service import ensure_refs_resolve
+from app.services.graph_service import graph_service
 from app.services.audit_event_service import _new_id, _now_iso, create_audit_event
 from app.services.incident_service import get_incident
 from app.services.resilience_service import get_or_create_platform_state
@@ -67,8 +71,8 @@ def _defer_reason(db: Session) -> str:
         return "OFFLINE: cloud AI processing is deferred while connectivity is unavailable"
     if state.mode == "AI_UNAVAILABLE" or state.ai_provider_status == "UNAVAILABLE":
         return "AI provider unavailable: assessment remains pending"
-    if _orchestrator is None:
-        return "No assessment orchestrator is registered"
+    if _orchestrator is None and not ai_dispatch.is_configured():
+        return "No AI service configured (set AI_SERVICE_URL) and no in-process orchestrator registered"
     return ""
 
 
@@ -78,9 +82,8 @@ def _load_context(db: Session, assessment: Assessment) -> Dict[str, Any]:
     incident = get_incident(db, assessment.incident_id) if assessment.incident_id else None
     feedback: List[Dict[str, Any]] = []
     if assessment.include_verified_feedback:
-        feedback = [
-            f.dict() for f in db.exec(select(HumanFeedback).order_by(HumanFeedback.created_at.desc()).limit(100)).all()
-        ]
+        # all stored corrections; the AI layer filters per agent
+        feedback = [f.dict() for f in db.exec(select(HumanFeedback).order_by(HumanFeedback.created_at.desc())).all()]
     return {
         "assessment_id": assessment.assessment_id,
         "incident_id": assessment.incident_id,
@@ -88,7 +91,20 @@ def _load_context(db: Session, assessment: Assessment) -> Dict[str, Any]:
         "reports": [r.dict() for r in reports],
         "incident": incident.dict() if incident else None,
         "verified_feedback": feedback,
+        "dependency_context": _dependency_context(reports),
     }
+
+
+def _dependency_context(reports: List[IncidentReport], max_depth: int = 3) -> Dict[str, Any]:
+    """Potential downstream impact (POTENTIAL only) for each distinct reported system, keyed by system ID."""
+    if not graph_service.is_loaded():
+        graph_service.load()
+    out: Dict[str, Any] = {}
+    for system_id in sorted({r.system_id for r in reports if r.system_id}):
+        deps = graph_service.get_dependencies(system_id, max_depth=max_depth)
+        if deps is not None:
+            out[system_id] = deps
+    return out
 
 
 def request_assessment(db: Session, req: AssessmentRequest) -> Assessment:
@@ -149,6 +165,9 @@ def request_assessment(db: Session, req: AssessmentRequest) -> Assessment:
 
 
 def _run(db: Session, assessment: Assessment) -> None:
+    if _orchestrator is None:
+        _dispatch(db, assessment)
+        return
     assessment.status = "IN_PROGRESS"
     db.add(assessment)
     db.commit()
@@ -166,6 +185,74 @@ def _run(db: Session, assessment: Assessment) -> None:
         _fail(db, assessment, str(exc))
         return
     _apply_result(db, assessment, submit)
+
+
+def _dispatch(db: Session, assessment: Assessment) -> bool:
+    """Send the job to the separate AI service. The result arrives later via POST /assessments/{id}/result.
+
+    On delivery failure the assessment stays PENDING (retried by process_pending); delivery
+    failures do not count towards the attempt limit, accepted-but-silent jobs do.
+    """
+    ok, error = ai_dispatch.dispatch_job(assessment.assessment_id, _load_context(db, assessment))
+    now = _now_iso()
+    if not ok:
+        assessment.status = "PENDING"
+        assessment.failure_reason = error
+        assessment.updated_at = now
+        db.add(assessment)
+        create_audit_event(
+            db,
+            event_type="assessment_dispatch_failed",
+            entity_type="assessment",
+            entity_id=assessment.assessment_id,
+            details={"error": error},
+        )
+        db.commit()
+        return False
+    assessment.status = "IN_PROGRESS"
+    assessment.dispatched_at = now
+    assessment.dispatch_attempts = (assessment.dispatch_attempts or 0) + 1
+    assessment.failure_reason = ""
+    assessment.updated_at = now
+    db.add(assessment)
+    create_audit_event(
+        db,
+        event_type="assessment_dispatched",
+        entity_type="assessment",
+        entity_id=assessment.assessment_id,
+        details={"attempt": assessment.dispatch_attempts},
+    )
+    db.commit()
+    return True
+
+
+def _sweep_stuck(db: Session) -> None:
+    """IN_PROGRESS jobs the AI service never answered: re-queue them, or fail after the attempt limit."""
+    if _orchestrator is not None:
+        return
+    cutoff = config.ai_job_stuck_seconds()
+    now = datetime.now(timezone.utc)
+    for a in db.exec(select(Assessment).where(Assessment.status == "IN_PROGRESS")).all():
+        try:
+            age = (now - datetime.fromisoformat(a.dispatched_at)).total_seconds()
+        except ValueError:
+            age = cutoff + 1  # no dispatch time recorded: treat as stuck
+        if age < cutoff:
+            continue
+        if (a.dispatch_attempts or 0) >= config.ai_max_dispatch_attempts():
+            _fail(db, a, f"AI service returned no result after {a.dispatch_attempts} attempt(s)")
+            continue
+        a.status = "PENDING"
+        a.updated_at = _now_iso()
+        db.add(a)
+        create_audit_event(
+            db,
+            event_type="assessment_dispatch_timeout",
+            entity_type="assessment",
+            entity_id=a.assessment_id,
+            details={"attempt": a.dispatch_attempts, "age_seconds": int(age)},
+        )
+        db.commit()
 
 
 def _fail(db: Session, assessment: Assessment, reason: str) -> None:
@@ -261,21 +348,31 @@ def submit_result(db: Session, assessment_id: str, result: AssessmentResultSubmi
 
 
 def process_pending(db: Session) -> ProcessPendingResponse:
-    """Resume PENDING assessments when the platform and provider allow it."""
+    """Resume PENDING assessments when the platform and provider allow it.
+
+    Also re-queues dispatched jobs the AI service never answered (see _sweep_stuck).
+    """
+    _sweep_stuck(db)
     pending = db.exec(select(Assessment).where(Assessment.status == "PENDING").order_by(Assessment.created_at)).all()
     reason = _defer_reason(db)
     if reason or not pending:
         _refresh_pending_count(db)
         return ProcessPendingResponse(processed=0, completed=0, still_pending=len(pending), deferred_reason=reason)
-    completed = 0
+    completed = dispatched = 0
     for a in pending:
         _run(db, a)
         db.refresh(a)
         if a.status == "COMPLETED":
             completed += 1
+        elif a.status == "IN_PROGRESS":
+            dispatched += 1
     _refresh_pending_count(db)
     return ProcessPendingResponse(
-        processed=len(pending), completed=completed, still_pending=_pending_count(db), deferred_reason=""
+        processed=len(pending),
+        completed=completed,
+        dispatched=dispatched,
+        still_pending=_pending_count(db),
+        deferred_reason="",
     )
 
 

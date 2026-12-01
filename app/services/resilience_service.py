@@ -30,6 +30,7 @@ from app.core.database import get_session
 
 VALID_MODES = {"CONNECTED", "OFFLINE", "AI_UNAVAILABLE"}
 VALID_SYNC_STATUSES = {"PENDING", "SYNCING", "SYNCED", "FAILED"}
+VALID_HEALTH = {"AVAILABLE", "DEGRADED", "UNAVAILABLE"}
 
 
 def _new_id() -> str:
@@ -120,33 +121,57 @@ def update_health(
     api_status: Optional[str] = None,
     ai_provider_status: Optional[str] = None,
     reporting_channel_status: Optional[str] = None,
-) -> PlatformState:
-    """Update service health status without changing the mode."""
+    actor_label: str = "",
+    reason: str = "",
+) -> Tuple[PlatformState, bool]:
+    """Update service health without changing the mode. Returns (state, changed).
+
+    Values must be AVAILABLE | DEGRADED | UNAVAILABLE (ValueError -> 422). A repeat of
+    the current values is a no-op for audit purposes (only ``last_health_check_at``
+    moves), so a provider adapter can report freely without flooding the audit trail.
+    """
+    updates = {
+        "api_status": api_status,
+        "ai_provider_status": ai_provider_status,
+        "reporting_channel_status": reporting_channel_status,
+    }
+    for name, value in updates.items():
+        if value:
+            if value.upper() not in VALID_HEALTH:
+                raise ValueError(f"{name} must be one of {sorted(VALID_HEALTH)}")
+            updates[name] = value.upper()
+        else:
+            updates[name] = None
+
     state = get_or_create_platform_state(db)
+    old = {k: getattr(state, k) for k in updates}
+    changes = {k: v for k, v in updates.items() if v is not None and v != old[k]}
+
     state.last_health_check_at = _now_iso()
-
-    if api_status is not None:
-        state.api_status = api_status
-    if ai_provider_status is not None:
-        state.ai_provider_status = ai_provider_status
-    if reporting_channel_status is not None:
-        state.reporting_channel_status = reporting_channel_status
-
+    for k, v in changes.items():
+        setattr(state, k, v)
     db.add(state)
+
+    if changes:
+        _create_audit_event(
+            db,
+            event_type="health_check",
+            entity_type="platform_state",
+            entity_id=state.id,
+            actor_label=actor_label,
+            actor_role="system",
+            event_timestamp=state.last_health_check_at,
+            details={
+                "changed": {k: {"old": old[k], "new": v} for k, v in changes.items()},
+                "reason": reason,
+                "api_status": state.api_status,
+                "ai_provider_status": state.ai_provider_status,
+                "reporting_channel_status": state.reporting_channel_status,
+            },
+        )
     db.commit()
     db.refresh(state)
-
-    _create_audit_event(
-        db,
-        event_type="health_check",
-        entity_type="platform_state",
-        entity_id=state.id,
-        event_timestamp=state.last_health_check_at,
-        details={"api_status": state.api_status, "ai_provider_status": state.ai_provider_status, "reporting_channel_status": state.reporting_channel_status},
-    )
-    db.commit()
-
-    return state
+    return state, bool(changes)
 
 
 def add_to_sync_queue(

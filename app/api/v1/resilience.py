@@ -19,6 +19,7 @@ from app.schemas.resilience import (
     SyncQueueItemResponse,
     SyncQueueListResponse,
     SyncQueueItemCreate,
+    HealthUpdateRequest,
     SyncRetryRequest,
     SyncRunRequest,
     SyncRunResponse,
@@ -73,20 +74,30 @@ def set_mode(
 
 @router.post("/health", response_model=ResilienceStateResponse)
 def set_health(
+    body: Optional[HealthUpdateRequest] = None,
     api_status: Optional[str] = Query(None, description="AVAILABLE | DEGRADED | UNAVAILABLE"),
     ai_provider_status: Optional[str] = Query(None, description="AVAILABLE | DEGRADED | UNAVAILABLE"),
     reporting_channel_status: Optional[str] = Query(None, description="AVAILABLE | DEGRADED | UNAVAILABLE"),
     db: Session = Depends(get_session),
 ):
-    """Update service health status (api, AI provider, reporting channel)."""
-    state = update_health(
+    """Update service health (api, AI provider, reporting channel).
+
+    Send a JSON body (preferred) or query parameters. Values are validated and an unchanged
+    value is a no-op, so repeated reports do not create audit events. When the health changes,
+    pending assessments are re-dispatched if the platform now allows it.
+    """
+    body = body or HealthUpdateRequest()
+    state, changed = update_health(
         db,
-        api_status=api_status,
-        ai_provider_status=ai_provider_status,
-        reporting_channel_status=reporting_channel_status,
+        api_status=body.api_status or api_status,
+        ai_provider_status=body.ai_provider_status or ai_provider_status,
+        reporting_channel_status=body.reporting_channel_status or reporting_channel_status,
+        actor_label=body.actor_label,
+        reason=body.reason,
     )
-    process_pending(db)  # resume pending assessments when provider access returns
-    db.refresh(state)
+    if changed:
+        process_pending(db)  # resume pending assessments when provider access returns
+        db.refresh(state)
     return ResilienceStateResponse(
         mode=state.mode,
         api_status=state.api_status,

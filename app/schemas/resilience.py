@@ -97,3 +97,13 @@ class SyncRunResponse(BaseModel):
     failed: int = Field(default=0)
     message: str = Field(default="")
     last_successful_sync_at: str = Field(default="")
+
+
+class HealthUpdateRequest(BaseModel):
+    """Service health report, e.g. from the AI provider adapter. Query parameters also work."""
+
+    api_status: str = Field(default="", description="AVAILABLE | DEGRADED | UNAVAILABLE")
+    ai_provider_status: str = Field(default="", description="AVAILABLE | DEGRADED | UNAVAILABLE")
+    reporting_channel_status: str = Field(default="", description="AVAILABLE | DEGRADED | UNAVAILABLE")
+    actor_label: str = Field(default="", description="Reporter, e.g. ai-provider-adapter")
+    reason: str = Field(default="")

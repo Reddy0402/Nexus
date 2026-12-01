@@ -33,3 +33,7 @@ class Assessment(BaseModel, table=True):
     potential_impacts: str = Field(default="[]")
     contradictions: str = Field(default="[]")
     missing_information: str = Field(default="[]")
+
+    # Dispatch to the AI service (HTTP)
+    dispatched_at: str = Field(default="")
+    dispatch_attempts: int = Field(default=0)

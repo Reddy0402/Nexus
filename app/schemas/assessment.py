@@ -262,5 +262,6 @@ class AssessmentListResponse(BaseModel):
 class ProcessPendingResponse(BaseModel):
     processed: int = Field(default=0)
     completed: int = Field(default=0)
+    dispatched: int = Field(default=0, description="Jobs sent to the AI service (result arrives by callback)")
     still_pending: int = Field(default=0)
     deferred_reason: str = Field(default="")
