@@ -12,12 +12,13 @@ This directory contains the fictional **CityCare Multispecialty Hospital** datas
 | `resources.json` | Sample resources: paper downtime forms, printers, offline workstations, pharmacy staffing |
 | `dependency_edges.json` | NetworkX graph edge definitions linking systems, workflows, and departments |
 | `incident_reports.json` | 4 sample incident reports for demo seeding |
+| `incident_scenarios.json` | Guide §22 seven-report scenario plus recovery reconciliation examples (`--scenario`) |
 
 ## How the graph and database are populated
 
 ### Database population
 1. Backend startup calls `create_db_and_tables()` from `app/core/database.py`, which creates all SQLModel tables from the model metadata.
-2. A seed script (to be added under `app/scripts/`) reads each JSON file in this directory and inserts rows into the corresponding tables:
+2. The seed script (`python -m app.scripts.seed [--scenario]`, or set `SEED_ON_STARTUP=1`) is idempotent and reads each JSON file in this directory and inserts rows into the corresponding tables:
    - `departments.json` → `departments`
    - `systems.json` → `hospital_systems`
    - `workflows.json` → `workflows`
@@ -35,3 +36,10 @@ This directory contains the fictional **CityCare Multispecialty Hospital** datas
 - A dependency path identifies a **potential effect needing verification** — it must not automatically mark connected systems or departments as unavailable.
 - Raw incident reports are never overwritten to match later AI interpretations.
 - All timestamps are ISO-8601 with UTC offset.
+
+
+## ID conventions
+
+- Seed IDs are `<PREFIX>-<SLUG>` and stable: `DEPT-ED`, `DEPT-ICU`, `DEPT-PHARM`, `DEPT-LAB`, `DEPT-RAD`, `DEPT-ADMIN`, `DEPT-HR`, `DEPT-IT`, `SYS-EHR`, `WF-ADMISSION`, `RES-PAPER-FORMS`.
+- Dependency edges carry fixed `EDGE-NNNN` IDs in `dependency_edges.json`, with `verification` (`UNVERIFIED` or `VERIFIED`) and `verification_source`, so they never change across reseeds.
+- Seeded reports are `RPT-0001..0004` (sample) and `RPT-0005..0011` (scenario). Seeding moves the ID counter past them, so new reports continue from the next number.

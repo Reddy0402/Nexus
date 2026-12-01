@@ -1,7 +1,7 @@
 {
   "departments": [
     {
-      "department_id": "dept-emergency",
+      "department_id": "DEPT-ED",
       "name": "Emergency Department",
       "display_name": "Emergency Department",
       "description": "24/7 emergency care and triage for walk-in and ambulance patients.",
@@ -10,7 +10,7 @@
       "last_updated_at": "2026-12-01T08:00:00+00:00"
     },
     {
-      "department_id": "dept-icu",
+      "department_id": "DEPT-ICU",
       "name": "Intensive Care Unit",
       "display_name": "ICU",
       "description": "Critical care monitoring and life support for critically ill patients.",
@@ -19,7 +19,7 @@
       "last_updated_at": "2026-12-01T08:00:00+00:00"
     },
     {
-      "department_id": "dept-pharmacy",
+      "department_id": "DEPT-PHARM",
       "name": "Pharmacy",
       "display_name": "Pharmacy",
       "description": "Medication dispensing, electronic medication orders, and pharmacy workflow.",
@@ -28,7 +28,7 @@
       "last_updated_at": "2026-12-01T08:00:00+00:00"
     },
     {
-      "department_id": "dept-laboratory",
+      "department_id": "DEPT-LAB",
       "name": "Laboratory",
       "display_name": "Laboratory",
       "description": "Clinical laboratory testing, sample processing, and result reporting.",
@@ -37,7 +37,7 @@
       "last_updated_at": "2026-12-01T08:00:00+00:00"
     },
     {
-      "department_id": "dept-radiology",
+      "department_id": "DEPT-RAD",
       "name": "Radiology",
       "display_name": "Radiology",
       "description": "Medical imaging including X-ray, CT, MRI, and image archiving (PACS).",
@@ -46,7 +46,7 @@
       "last_updated_at": "2026-12-01T08:00:00+00:00"
     },
     {
-      "department_id": "dept-administration",
+      "department_id": "DEPT-ADMIN",
       "name": "Administration",
       "display_name": "Hospital Administration",
       "description": "Patient registration, admission, discharge, and transfer (ADT) coordination.",
@@ -55,7 +55,7 @@
       "last_updated_at": "2026-12-01T08:00:00+00:00"
     },
     {
-      "department_id": "dept-hr",
+      "department_id": "DEPT-HR",
       "name": "Human Resources",
       "display_name": "Human Resources",
       "description": "Staffing, scheduling, and workforce management.",
@@ -64,7 +64,7 @@
       "last_updated_at": "2026-12-01T08:00:00+00:00"
     },
     {
-      "department_id": "dept-hospital-it",
+      "department_id": "DEPT-IT",
       "name": "Hospital IT",
       "display_name": "Hospital IT",
       "description": "Hospital information systems, network, and technical support.",

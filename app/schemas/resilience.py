@@ -61,6 +61,8 @@ class SyncQueueItemCreate(SyncQueueItemBase):
 class SyncQueueItemResponse(SyncQueueItemBase):
     """Schema returned for a sync queue item (GET)."""
 
+    id: str = Field(default="", description="Queue item ID used for retry/result calls")
+
     class Config:
         orm_mode = True
 
@@ -78,3 +80,20 @@ class SyncRetryRequest(BaseModel):
     """Request to retry a failed sync queue item."""
 
     actor_label: str = Field(default="", description="Actor requesting the retry")
+
+
+class SyncRunRequest(BaseModel):
+    """Request to process the offline queue (prototype simulation)."""
+
+    actor_label: str = Field(default="")
+    simulate_failure: bool = Field(default=False, description="Simulate a sync failure for demo/testing")
+    failure_reason: str = Field(default="Simulated connectivity failure")
+
+
+class SyncRunResponse(BaseModel):
+    status: str = Field(default="COMPLETED", description="COMPLETED | DEFERRED")
+    processed: int = Field(default=0)
+    synced: int = Field(default=0)
+    failed: int = Field(default=0)
+    message: str = Field(default="")
+    last_successful_sync_at: str = Field(default="")

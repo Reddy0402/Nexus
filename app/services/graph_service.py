@@ -1,18 +1,25 @@
 """Dependency graph service using NetworkX (§10.5).
 
-Loads the graph definition from JSON, validates node IDs and edge endpoints,
-and exposes query methods for dependency neighbourhoods and paths.
+Loads the graph definition from JSON, validates node IDs, edge IDs and edge
+endpoints, and answers dependency queries for the AI assessment layer.
 
-Critical rule: a dependency path identifies a potential effect needing
-verification — it must not automatically mark connected systems or
-departments as unavailable.
+Critical rules
+- A dependency path identifies a POTENTIAL effect needing verification. It never
+  proves an outage, and an edge's ``verification`` (UNVERIFIED | VERIFIED) never
+  turns a path into a CONFIRMED operational impact. ``impact_basis`` is always POTENTIAL.
+- ``DEPENDS_ON`` is read in reverse: ``A DEPENDS_ON B`` means B is upstream of A, so
+  a problem with B can reach A. Such edges are returned as stored (source_id=A,
+  target_id=B) with ``traversed_reverse=true``. All other relationship types follow
+  their stored direction.
 """
 
 import json
 import os
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import networkx as nx
+
+from app.services.id_service import is_valid_id
 
 GRAPH_JSON_PATH = os.getenv(
     "DEPENDENCY_GRAPH_JSON",
@@ -28,6 +35,15 @@ VALID_RELATIONSHIP_TYPES = {
     "REQUIRES_CONFIRMATION_FROM",
     "POTENTIALLY_AFFECTS",
 }
+VALID_VERIFICATION = {"UNVERIFIED", "VERIFIED"}
+
+# seed file -> (list key, id key); used only to look up display names
+_NAME_SOURCES = [
+    ("departments.json", "departments", "department_id"),
+    ("systems.json", "systems", "system_id"),
+    ("workflows.json", "workflows", "workflow_id"),
+    ("resources.json", "resources", "resource_id"),
+]
 
 
 class GraphService:
@@ -35,18 +51,36 @@ class GraphService:
 
     def __init__(self, graph_json_path: str = GRAPH_JSON_PATH):
         self.graph_json_path = graph_json_path
-        self.graph: nx.DiGraph = nx.DiGraph()
+        self.graph: nx.DiGraph = nx.DiGraph()  # stored direction, for plain path queries
         self._nodes: Dict[str, Dict[str, Any]] = {}
-        self._edges: List[Dict[str, Any]] = []
+        self._edges: Dict[str, Dict[str, Any]] = {}  # edge_id -> edge
+        self._adj: Dict[str, List[Tuple[str, str, bool]]] = {}  # impact direction: node -> [(next, edge_id, reversed)]
         self._loaded = False
         self._load_errors: List[str] = []
 
-    def load(self) -> Tuple[bool, List[str]]:
-        """Load the graph from JSON and validate.
+    # ------------------------------------------------------------------ loading
+    def _load_names(self) -> Dict[str, str]:
+        names: Dict[str, str] = {}
+        base = os.path.dirname(self.graph_json_path)
+        for fname, key, id_key in _NAME_SOURCES:
+            path = os.path.join(base, fname)
+            if not os.path.exists(path):
+                continue
+            with open(path, "r", encoding="utf-8") as fh:
+                raw = json.load(fh)
+            for row in raw.get(key, []) if isinstance(raw, dict) else raw:
+                if row.get(id_key):
+                    names[row[id_key]] = row.get("name") or row.get("display_name") or row[id_key]
+        return names
 
-        Returns (success, errors). If validation fails, edges referencing
-        invalid nodes are skipped and recorded as errors.
+    def load(self) -> Tuple[bool, List[str]]:
+        """Load the graph from JSON and validate. Returns (success, errors).
+
+        Invalid edges are skipped and recorded as errors.
         """
+        self.graph = nx.DiGraph()
+        self._nodes, self._edges, self._adj, self._load_errors = {}, {}, {}, []
+
         if not os.path.exists(self.graph_json_path):
             self._loaded = True
             self._load_errors = [f"Graph JSON not found: {self.graph_json_path}"]
@@ -54,8 +88,6 @@ class GraphService:
 
         with open(self.graph_json_path, "r", encoding="utf-8") as f:
             raw = json.load(f)
-
-        # Support both a bare array and an object with a "dependency_edges" key
         if isinstance(raw, dict) and "dependency_edges" in raw:
             raw_edges = raw["dependency_edges"]
         elif isinstance(raw, list):
@@ -65,67 +97,68 @@ class GraphService:
             self._load_errors = ["Graph JSON must be a list of edges or an object with a 'dependency_edges' key"]
             return False, self._load_errors
 
-        # First pass: collect all node IDs from edges
-        node_ids: set = set()
-        for edge in raw_edges:
-            node_ids.add(edge["source_node_id"])
-            node_ids.add(edge["target_node_id"])
+        names = self._load_names()
+        err = self._load_errors.append
 
-        # Build node metadata (type inferred from edge definitions)
+        # node registry (type inferred from edge definitions)
         node_types: Dict[str, str] = {}
-        for edge in raw_edges:
-            node_types[edge["source_node_id"]] = edge["source_node_type"]
-            node_types[edge["target_node_id"]] = edge["target_node_type"]
-
-        # Validate node types
+        for e in raw_edges:
+            node_types[e["source_node_id"]] = e["source_node_type"]
+            node_types[e["target_node_id"]] = e["target_node_type"]
         for nid, ntype in node_types.items():
             if ntype not in VALID_NODE_TYPES:
-                self._load_errors.append(
-                    f"Node {nid} has invalid type '{ntype}'"
-                )
+                err(f"Node {nid} has invalid type '{ntype}'")
+            if not is_valid_id(nid):
+                err(f"Node ID {nid} is not a valid PREFIX-SLUG ID")
 
-        # Validate relationship types and build graph
-        valid_edges = []
-        for edge in raw_edges:
-            rel = edge["relationship_type"]
+        for e in raw_edges:
+            eid = e.get("edge_id", "")
+            label = eid or f"{e.get('source_node_id')}->{e.get('target_node_id')}"
+            if not eid or not is_valid_id(eid):
+                err(f"Edge {label} has a missing or invalid edge_id")
+                continue
+            if eid in self._edges:
+                err(f"Duplicate edge_id {eid}")
+                continue
+            rel = e["relationship_type"]
             if rel not in VALID_RELATIONSHIP_TYPES:
-                self._load_errors.append(
-                    f"Edge {edge['source_node_id']} -> {edge['target_node_id']} "
-                    f"has invalid relationship '{rel}'"
-                )
+                err(f"Edge {eid} has invalid relationship '{rel}'")
+                continue
+            ver = e.get("verification") or "UNVERIFIED"
+            if ver not in VALID_VERIFICATION:
+                err(f"Edge {eid} has invalid verification '{ver}'")
+                continue
+            src, tgt = e["source_node_id"], e["target_node_id"]
+            if node_types.get(src) not in VALID_NODE_TYPES or node_types.get(tgt) not in VALID_NODE_TYPES:
+                err(f"Edge {eid} references a node with an invalid type")
                 continue
 
-            src = edge["source_node_id"]
-            tgt = edge["target_node_id"]
+            edge = {
+                "edge_id": eid,
+                "source_id": src,
+                "target_id": tgt,
+                "relationship_type": rel,
+                "description": e.get("description") or "",
+                "verification": ver,
+                "verification_source": e.get("verification_source") or "",
+            }
+            self._edges[eid] = edge
+            for nid in (src, tgt):
+                self._nodes[nid] = {"node_id": nid, "node_type": node_types[nid], "name": names.get(nid, nid)}
+                self.graph.add_node(nid, node_type=node_types[nid])
+            self.graph.add_edge(src, tgt, **{k: v for k, v in edge.items() if k not in ("source_id", "target_id")})
 
-            # Validate endpoints reference known nodes
-            if src not in node_types:
-                self._load_errors.append(
-                    f"Edge source node {src} not defined"
-                )
-                continue
-            if tgt not in node_types:
-                self._load_errors.append(
-                    f"Edge target node {tgt} not defined"
-                )
-                continue
+            # impact direction: DEPENDS_ON is read backwards (B is upstream of A)
+            reverse = rel == "DEPENDS_ON"
+            frm, to = (tgt, src) if reverse else (src, tgt)
+            self._adj.setdefault(frm, []).append((to, eid, reverse))
 
-            self.graph.add_node(src, node_type=node_types[src])
-            self.graph.add_node(tgt, node_type=node_types[tgt])
-            self.graph.add_edge(
-                src,
-                tgt,
-                relationship_type=rel,
-                description=edge.get("description"),
-                source_verification=edge.get("source_verification"),
-            )
-            valid_edges.append(edge)
-
-        self._nodes = {nid: {"node_type": ntype} for nid, ntype in node_types.items()}
-        self._edges = valid_edges
+        for lst in self._adj.values():
+            lst.sort(key=lambda t: t[1])  # deterministic output
         self._loaded = True
         return len(self._load_errors) == 0, self._load_errors
 
+    # ------------------------------------------------------------------ lookups
     def is_loaded(self) -> bool:
         return self._loaded
 
@@ -133,114 +166,91 @@ class GraphService:
         return self._load_errors
 
     def node_exists(self, node_id: str) -> bool:
-        return node_id in self.graph
+        return node_id in self._nodes
 
     def get_node_type(self, node_id: str) -> Optional[str]:
-        if node_id in self.graph:
-            return self.graph.nodes[node_id].get("node_type")
-        return None
+        node = self._nodes.get(node_id)
+        return node["node_type"] if node else None
 
-    def get_neighbourhood(self, node_id: str) -> Optional[Dict[str, Any]]:
-        """Return direct neighbours (predecessors and successors) of a node.
+    def edge_exists(self, edge_id: str) -> bool:
+        return edge_id in self._edges
 
-        A dependency path identifies a potential effect needing verification
-        — it must not automatically mark connected nodes as unavailable.
+    def get_edge(self, edge_id: str) -> Optional[Dict[str, Any]]:
+        edge = self._edges.get(edge_id)
+        return dict(edge, traversed_reverse=False) if edge else None
+
+    # ------------------------------------------------------------------ queries
+    def get_dependencies(self, node_id: str, max_depth: int = 3) -> Optional[Dict[str, Any]]:
+        """Everything potentially affected downstream of ``node_id``.
+
+        Returns every simple path (no repeated node, so cycles cannot loop) from the
+        root to each reachable node, up to ``max_depth`` edges. Intermediate and
+        terminal nodes are both represented. ``None`` if the node is unknown.
         """
         if not self.node_exists(node_id):
             return None
 
-        node_type = self.get_node_type(node_id)
-        neighbour_nodes: Dict[str, Dict[str, str]] = {}
-        edges: List[Dict[str, Any]] = []
+        paths: List[Dict[str, Any]] = []
+        used_edges: Dict[str, Dict[str, Any]] = {}
+        used_nodes: Dict[str, Dict[str, Any]] = {node_id: self._nodes[node_id]}
 
-        # Outgoing edges (node -> target)
-        for _, tgt, data in self.graph.out_edges(node_id, data=True):
-            tgt_type = self.graph.nodes[tgt].get("node_type", "")
-            neighbour_nodes[tgt] = {"node_id": tgt, "node_type": tgt_type, "label": tgt}
-            edges.append({
-                "source_node_id": node_id,
-                "source_node_type": node_type or "",
-                "target_node_id": tgt,
-                "target_node_type": tgt_type,
-                "relationship_type": data.get("relationship_type", ""),
-                "description": data.get("description"),
-                "source_verification": data.get("source_verification"),
-            })
+        def walk(current: str, node_ids: List[str], edge_ids: List[str]) -> None:
+            if len(edge_ids) >= max_depth:
+                return
+            for nxt, eid, reverse in self._adj.get(current, []):
+                if nxt in node_ids:  # simple paths only
+                    continue
+                new_nodes, new_edges = node_ids + [nxt], edge_ids + [eid]
+                used_nodes[nxt] = self._nodes[nxt]
+                used_edges[eid] = dict(self._edges[eid], traversed_reverse=reverse)
+                paths.append({
+                    "node_ids": new_nodes,
+                    "edge_ids": new_edges,
+                    "depth": len(new_edges),
+                    "terminal_node_id": nxt,
+                    "impact_basis": "POTENTIAL",  # never CONFIRMED, even for VERIFIED edges
+                })
+                walk(nxt, new_nodes, new_edges)
 
-        # Incoming edges (source -> node)
-        for src, _, data in self.graph.in_edges(node_id, data=True):
-            src_type = self.graph.nodes[src].get("node_type", "")
-            neighbour_nodes[src] = {"node_id": src, "node_type": src_type, "label": src}
-            edges.append({
-                "source_node_id": src,
-                "source_node_type": src_type,
-                "target_node_id": node_id,
-                "target_node_type": node_type or "",
-                "relationship_type": data.get("relationship_type", ""),
-                "description": data.get("description"),
-                "source_verification": data.get("source_verification"),
-            })
-
+        walk(node_id, [node_id], [])
         return {
-            "node_id": node_id,
-            "node_type": node_type or "",
-            "neighbours": list(neighbour_nodes.values()),
-            "edges": edges,
+            "root_node_id": node_id,
+            "max_depth": max_depth,
+            "nodes": list(used_nodes.values()),
+            "edges": sorted(used_edges.values(), key=lambda e: e["edge_id"]),
+            "paths": paths,
         }
 
     def get_path(self, source_node_id: str, target_node_id: str) -> Optional[Dict[str, Any]]:
-        """Return the shortest directed path between two nodes.
-
-        Returns None if no path exists or either node is missing.
-        """
+        """Shortest path between two nodes in the stored direction; None if absent."""
         if not self.node_exists(source_node_id) or not self.node_exists(target_node_id):
             return None
-
         try:
             path = nx.shortest_path(self.graph, source=source_node_id, target=target_node_id)
         except (nx.NetworkXNoPath, nx.NodeNotFound):
             return None
-
-        path_edges: List[Dict[str, Any]] = []
-        for i in range(len(path) - 1):
-            src = path[i]
-            tgt = path[i + 1]
-            data = self.graph.get_edge_data(src, tgt, {})
-            src_type = self.graph.nodes[src].get("node_type", "")
-            tgt_type = self.graph.nodes[tgt].get("node_type", "")
-            path_edges.append({
-                "source_node_id": src,
-                "source_node_type": src_type,
-                "target_node_id": tgt,
-                "target_node_type": tgt_type,
-                "relationship_type": data.get("relationship_type", ""),
-                "description": data.get("description"),
-                "source_verification": data.get("source_verification"),
-            })
-
+        edges = []
+        for a, b in zip(path, path[1:]):
+            eid = self.graph.get_edge_data(a, b)["edge_id"]
+            edges.append(dict(self._edges[eid], traversed_reverse=False))
         return {
             "source_node_id": source_node_id,
             "target_node_id": target_node_id,
             "path": path,
             "path_length": len(path) - 1,
-            "edges": path_edges,
+            "edges": edges,
         }
 
     def get_stats(self) -> Dict[str, Any]:
-        """Return summary statistics of the loaded graph."""
         node_types: Dict[str, int] = {}
-        for _, data in self.graph.nodes(data=True):
-            ntype = data.get("node_type", "UNKNOWN")
-            node_types[ntype] = node_types.get(ntype, 0) + 1
-
+        for n in self._nodes.values():
+            node_types[n["node_type"]] = node_types.get(n["node_type"], 0) + 1
         relationship_types: Dict[str, int] = {}
-        for _, _, data in self.graph.edges(data=True):
-            rel = data.get("relationship_type", "UNKNOWN")
-            relationship_types[rel] = relationship_types.get(rel, 0) + 1
-
+        for e in self._edges.values():
+            relationship_types[e["relationship_type"]] = relationship_types.get(e["relationship_type"], 0) + 1
         return {
-            "node_count": self.graph.number_of_nodes(),
-            "edge_count": self.graph.number_of_edges(),
+            "node_count": len(self._nodes),
+            "edge_count": len(self._edges),
             "node_types": node_types,
             "relationship_types": relationship_types,
         }

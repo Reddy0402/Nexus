@@ -1,51 +1,55 @@
-"""Pydantic schemas for the dependency graph API (§10.5)."""
+"""Schemas for the dependency graph API (§10.5 / agreed contract with the AI layer)."""
 
 from typing import List
+
 from pydantic import BaseModel, Field
 
 
 class GraphNode(BaseModel):
-    """A node in the dependency graph."""
-
-    node_id: str = Field(default="", description="Unique node identifier")
+    node_id: str = Field(default="")
     node_type: str = Field(default="", description="SYSTEM | DEPARTMENT | WORKFLOW | RESOURCE | REPORTING_CHANNEL")
-    label: str = Field(default="", description="Human-readable label")
+    name: str = Field(default="", description="Display name from the seed data")
 
 
 class GraphEdge(BaseModel):
-    """A relationship edge in the dependency graph."""
+    edge_id: str = Field(default="", description="Stable EDGE-NNNN ID; cite it as GRAPH evidence")
+    source_id: str = Field(default="", description="Source as stored")
+    target_id: str = Field(default="", description="Target as stored")
+    relationship_type: str = Field(
+        default="",
+        description="DEPENDS_ON | PROVIDES_INFORMATION_TO | SUPPORTS_WORKFLOW | USED_BY_DEPARTMENT | REQUIRES_CONFIRMATION_FROM | POTENTIALLY_AFFECTS",
+    )
+    description: str = Field(default="")
+    verification: str = Field(default="UNVERIFIED", description="UNVERIFIED | VERIFIED (never implies a confirmed outage)")
+    verification_source: str = Field(default="", description="Original source / verification text")
+    traversed_reverse: bool = Field(default=False, description="True when the edge was walked against its stored direction (DEPENDS_ON)")
 
-    source_node_id: str = Field(default="", description="Source node ID")
-    source_node_type: str = Field(default="", description="Source node type")
-    target_node_id: str = Field(default="", description="Target node ID")
-    target_node_type: str = Field(default="", description="Target node type")
-    relationship_type: str = Field(default="", description="DEPENDS_ON | PROVIDES_INFORMATION_TO | SUPPORTS_WORKFLOW | USED_BY_DEPARTMENT | REQUIRES_CONFIRMATION_FROM | POTENTIALLY_AFFECTS")
-    description: str = Field(default="", description="Edge description")
-    source_verification: str = Field(default="", description="Source/verification metadata")
+
+class GraphPath(BaseModel):
+    node_ids: List[str] = Field(default=[], description="Ordered from the root to the potentially affected node")
+    edge_ids: List[str] = Field(default=[])
+    depth: int = Field(default=0)
+    terminal_node_id: str = Field(default="")
+    impact_basis: str = Field(default="POTENTIAL", description="Always POTENTIAL; never CONFIRMED")
 
 
-class GraphNeighbourhoodResponse(BaseModel):
-    """Direct neighbours of a node (both incoming and outgoing)."""
-
-    node_id: str = Field(default="")
-    node_type: str = Field(default="")
-    neighbours: List[GraphNode]
+class DependencyResponse(BaseModel):
+    root_node_id: str = Field(default="")
+    max_depth: int = Field(default=3)
+    nodes: List[GraphNode]
     edges: List[GraphEdge]
+    paths: List[GraphPath]
 
 
 class GraphPathResponse(BaseModel):
-    """A path between two nodes in the graph."""
-
     source_node_id: str = Field(default="")
     target_node_id: str = Field(default="")
-    path: List[str] = Field(default=[], description="Ordered list of node IDs from source to target")
-    path_length: int = Field(default=0, description="Number of edges in the path")
+    path: List[str] = Field(default=[], description="Ordered node IDs from source to target (stored direction)")
+    path_length: int = Field(default=0)
     edges: List[GraphEdge]
 
 
 class GraphStatsResponse(BaseModel):
-    """Summary statistics of the loaded graph."""
-
     node_count: int = Field(default=0)
     edge_count: int = Field(default=0)
     node_types: dict = Field(default={})

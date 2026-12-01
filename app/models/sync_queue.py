@@ -19,3 +19,5 @@ class SyncQueue(BaseModel, table=True):
 
     failure_reason: str = Field(default="")
     retry_count: int = Field(default=0)
+    # JSON of the report as submitted while offline; the report (and its RPT-NNNN ID) is created at sync
+    payload: str = Field(default="")

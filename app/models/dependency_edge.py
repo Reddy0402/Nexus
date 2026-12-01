@@ -20,3 +20,9 @@ class DependencyEdge(BaseModel, table=True):
     relationship_type: str = Field(default="", index=True)
     description: str = Field(default="")
     source_verification: str = Field(default="")
+
+    # Stable edge ID (EDGE-NNNN) from dependency_edges.json, cited as GRAPH evidence
+    edge_id: str = Field(default="", index=True)
+    # Verification (UNVERIFIED | VERIFIED) is separate from the source text; neither proves an outage
+    verification: str = Field(default="UNVERIFIED")
+    verification_source: str = Field(default="")

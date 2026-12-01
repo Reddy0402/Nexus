@@ -20,6 +20,8 @@ from app.schemas.resilience import (
     SyncQueueListResponse,
     SyncQueueItemCreate,
     SyncRetryRequest,
+    SyncRunRequest,
+    SyncRunResponse,
 )
 from app.services.resilience_service import (
     get_resilience_state,
@@ -31,6 +33,8 @@ from app.services.resilience_service import (
     mark_sync_result,
 )
 from app.core.database import get_session
+from app.services.assessment_service import process_pending
+from app.services.sync_service import run_sync
 
 router = APIRouter(prefix="/resilience", tags=["resilience"])
 
@@ -53,6 +57,7 @@ def set_mode(
     remain pending.
     """
     state = change_mode(db, mode_request)
+    process_pending(db)  # resume pending assessments if the platform now allows it
     return ResilienceStateResponse(
         mode=state.mode,
         api_status=state.api_status,
@@ -80,6 +85,8 @@ def set_health(
         ai_provider_status=ai_provider_status,
         reporting_channel_status=reporting_channel_status,
     )
+    process_pending(db)  # resume pending assessments when provider access returns
+    db.refresh(state)
     return ResilienceStateResponse(
         mode=state.mode,
         api_status=state.api_status,
@@ -106,8 +113,12 @@ def add_sync_queue_item(
 
     Items with the same idempotency_key are not duplicated.
     """
-    queue_item, created = add_to_sync_queue(db, queue_in)
+    try:
+        queue_item, created = add_to_sync_queue(db, queue_in)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     return SyncQueueItemResponse(
+        id=queue_item.id,
         report_id=queue_item.report_id,
         idempotency_key=queue_item.idempotency_key,
         sync_status=queue_item.sync_status,
@@ -128,6 +139,7 @@ def list_sync_queue_endpoint(
     return SyncQueueListResponse(
         items=[
             SyncQueueItemResponse(
+                id=i.id,
                 report_id=i.report_id,
                 idempotency_key=i.idempotency_key,
                 sync_status=i.sync_status,
@@ -156,6 +168,7 @@ def retry_sync_item(
     if not queue_item:
         raise HTTPException(status_code=404, detail=f"Sync queue item {queue_id} not found")
     return SyncQueueItemResponse(
+        id=queue_item.id,
         report_id=queue_item.report_id,
         idempotency_key=queue_item.idempotency_key,
         sync_status=queue_item.sync_status,
@@ -176,9 +189,19 @@ def mark_sync_result_endpoint(
     if not queue_item:
         raise HTTPException(status_code=404, detail=f"Sync queue item {queue_id} not found")
     return SyncQueueItemResponse(
+        id=queue_item.id,
         report_id=queue_item.report_id,
         idempotency_key=queue_item.idempotency_key,
         sync_status=queue_item.sync_status,
         failure_reason=queue_item.failure_reason,
         retry_count=queue_item.retry_count,
     )
+
+
+@sync_router.post("", response_model=SyncRunResponse)
+def run_sync_endpoint(req: SyncRunRequest, db: Session = Depends(get_session)):
+    """Process queued offline reports (prototype simulation).
+
+    Idempotent: SYNCED items are never re-processed. Deferred while OFFLINE.
+    """
+    return run_sync(db, req)

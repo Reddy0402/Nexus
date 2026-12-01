@@ -24,3 +24,10 @@ class ConsolidatedIncident(BaseModel, table=True):
     # Confidence level (§14.2): LOW | MEDIUM | HIGH
     confidence_level: str = Field(default="", index=True)
     confidence_basis: str = Field(default="")
+
+    # JSON-encoded lists (§14.2)
+    related_report_ids: str = Field(default="[]")
+    affected_system_ids: str = Field(default="[]")
+    affected_department_ids: str = Field(default="[]")
+    contradictory_report_ids: str = Field(default="[]")
+    missing_information: str = Field(default="[]")

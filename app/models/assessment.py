@@ -19,3 +19,17 @@ class Assessment(BaseModel, table=True):
 
     # Incident pattern hypothesis — cause remains unconfirmed unless verified
     incident_pattern_hypothesis: str = Field(default="")
+
+    # Request / lifecycle (§16.3): PENDING | IN_PROGRESS | COMPLETED | FAILED
+    status: str = Field(default="PENDING", index=True)
+    requested_by: str = Field(default="")
+    include_verified_feedback: bool = Field(default=True)
+    failure_reason: str = Field(default="")
+    completed_at: str = Field(default="")
+
+    # JSON-encoded lists (structured output persisted from the orchestration layer)
+    report_ids: str = Field(default="[]")
+    confirmed_impacts: str = Field(default="[]")
+    potential_impacts: str = Field(default="[]")
+    contradictions: str = Field(default="[]")
+    missing_information: str = Field(default="[]")

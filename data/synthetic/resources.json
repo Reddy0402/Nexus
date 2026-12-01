@@ -1,7 +1,7 @@
 {
   "resources": [
     {
-      "resource_id": "res-paper-forms",
+      "resource_id": "RES-PAPER-FORMS",
       "name": "Paper Forms",
       "display_name": "Paper Downtime Forms",
       "resource_type": "forms",
@@ -9,7 +9,7 @@
       "available_quantity": 500
     },
     {
-      "resource_id": "res-printers",
+      "resource_id": "RES-PRINTERS",
       "name": "Printers",
       "display_name": "Downtime Printers",
       "resource_type": "printers",
@@ -17,7 +17,7 @@
       "available_quantity": 8
     },
     {
-      "resource_id": "res-workstations",
+      "resource_id": "RES-WORKSTATIONS",
       "name": "Workstations",
       "display_name": "Offline Workstations",
       "resource_type": "workstations",
@@ -25,7 +25,7 @@
       "available_quantity": 12
     },
     {
-      "resource_id": "res-staffing-pharmacy",
+      "resource_id": "RES-STAFFING-PHARMACY",
       "name": "Pharmacy Staffing",
       "display_name": "Pharmacy Staffing",
       "resource_type": "staffing",
