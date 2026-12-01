@@ -9,7 +9,7 @@ email-validator==2.1.0.post1
 sqlmodel==0.0.16
 
 # Dependency graph
-networkx==3.2.1
+networkx==3.7
 
 # HTTP client (runtime: dispatch to the AI service; also used by the test client) and tests
 pytest==8.2.0
