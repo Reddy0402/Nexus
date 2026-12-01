@@ -1,0 +1,40 @@
+{
+  "workflows": [
+    {
+      "workflow_id": "wf-patient-record-access",
+      "name": "Patient Record Access",
+      "display_name": "Patient Record Access",
+      "description": "Clinicians access patient charts, history, and medication lists through the EHR.",
+      "related_system_ids": ["sys-ehr"]
+    },
+    {
+      "system_id": "sys-adt",
+      "workflow_id": "wf-admission",
+      "name": "Admission Workflow",
+      "display_name": "Admission Workflow",
+      "description": "Patient registration and admission processing through ADT.",
+      "related_system_ids": ["sys-adt"]
+    },
+    {
+      "workflow_id": "wf-laboratory-processing",
+      "name": "Laboratory Processing",
+      "display_name": "Laboratory Processing",
+      "description": "Sample receipt, testing, and result verification through LIS.",
+      "related_system_ids": ["sys-lis"]
+    },
+    {
+      "workflow_id": "wf-electronic-order-access",
+      "name": "Electronic Order Access",
+      "display_name": "Electronic Order Access",
+      "description": "Pharmacists review and verify electronic medication orders.",
+      "related_system_ids": ["sys-pharmacy"]
+    },
+    {
+      "workflow_id": "wf-imaging",
+      "name": "Imaging Workflow",
+      "display_name": "Imaging Workflow",
+      "description": "Radiology image acquisition, interpretation, and archiving through RIS/PACS.",
+      "related_system_ids": ["sys-ris", "sys-pacs"]
+    }
+  ]
+}

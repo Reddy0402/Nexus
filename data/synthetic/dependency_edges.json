@@ -1,0 +1,148 @@
+{
+  "dependency_edges": [
+    {
+      "source_node_id": "sys-ehr",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "wf-patient-record-access",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "EHR provides patient chart information to the Patient Record Access workflow.",
+      "source_verification": "System documentation"
+    },
+    {
+      "source_node_id": "wf-patient-record-access",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "dept-emergency",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Patient Record Access workflow is used by the Emergency Department.",
+      "source_verification": "Department workflow mapping"
+    },
+    {
+      "source_node_id": "wf-patient-record-access",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "dept-icu",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Patient Record Access workflow is used by the ICU.",
+      "source_verification": "Department workflow mapping"
+    },
+    {
+      "source_node_id": "sys-adt",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "wf-admission",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "ADT provides admission/discharge/transfer data to the Admission Workflow.",
+      "source_verification": "System documentation"
+    },
+    {
+      "source_node_id": "wf-admission",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "dept-emergency",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Admission Workflow is used by the Emergency Department.",
+      "source_verification": "Department workflow mapping"
+    },
+    {
+      "source_node_id": "sys-lis",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "wf-laboratory-processing",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "LIS provides sample tracking and results to Laboratory Processing workflow.",
+      "source_verification": "System documentation"
+    },
+    {
+      "source_node_id": "wf-laboratory-processing",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "dept-laboratory",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Laboratory Processing workflow is used by the Laboratory.",
+      "source_verification": "Department workflow mapping"
+    },
+    {
+      "source_node_id": "sys-pharmacy",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "wf-electronic-order-access",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "Pharmacy Management System provides electronic orders to Electronic Order Access workflow.",
+      "source_verification": "System documentation"
+    },
+    {
+      "source_node_id": "wf-electronic-order-access",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "dept-pharmacy",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Electronic Order Access workflow is used by the Pharmacy.",
+      "source_verification": "Department workflow mapping"
+    },
+    {
+      "source_node_id": "sys-ris",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "wf-imaging",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "RIS provides scheduling and order data to Imaging Workflow.",
+      "source_verification": "System documentation"
+    },
+    {
+      "source_node_id": "sys-pacs",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "wf-imaging",
+      "target_node_type": "WORKFLOW",
+      "relationship_type": "PROVIDES_INFORMATION_TO",
+      "description": "PACS provides image archiving to Imaging Workflow.",
+      "source_verification": "System documentation"
+    },
+    {
+      "source_node_id": "wf-imaging",
+      "source_node_type": "WORKFLOW",
+      "target_node_id": "dept-radiology",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "SUPPORTS_WORKFLOW",
+      "description": "Imaging Workflow is used by Radiology.",
+      "source_verification": "Department workflow mapping"
+    },
+    {
+      "source_node_id": "dept-emergency",
+      "source_node_type": "DEPARTMENT",
+      "target_node_id": "dept-icu",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "POTENTIALLY_AFFECTS",
+      "description": "Emergency Department patient transfers may affect ICU capacity.",
+      "source_verification": "Operational procedure"
+    },
+    {
+      "source_node_id": "sys-comms",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "dept-emergency",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "USED_BY_DEPARTMENT",
+      "description": "Emergency Department uses Hospital Communication System for alerts.",
+      "source_verification": "Department workflow mapping"
+    },
+    {
+      "source_node_id": "sys-comms",
+      "source_node_type": "SYSTEM",
+      "target_node_id": "dept-icu",
+      "target_node_type": "DEPARTMENT",
+      "relationship_type": "USED_BY_DEPARTMENT",
+      "description": "ICU uses Hospital Communication System for alerts.",
+      "source_verification": "Department workflow mapping"
+    },
+    {
+      "source_node_id": "dept-hospital-it",
+      "source_node_type": "DEPARTMENT",
+      "target_node_id": "sys-ehr",
+      "target_node_type": "SYSTEM",
+      "relationship_type": "REQUIRES_CONFIRMATION_FROM",
+      "description": "Hospital IT confirms EHR restoration before reconnection.",
+      "source_verification": "Recovery procedure"
+    }
+  ]
+}
